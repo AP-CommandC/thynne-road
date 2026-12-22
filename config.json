@@ -487,7 +487,7 @@
    "level": "L0",
    "file": "panos/6A_L0_Dining.jpg",
    "small": "panos/6A_L0_Dining_2048.jpg",
-   "available": false
+   "available": true
   },
   {
    "name": "6A_L0_Familyroom",
@@ -496,7 +496,7 @@
    "level": "L0",
    "file": "panos/6A_L0_Familyroom.jpg",
    "small": "panos/6A_L0_Familyroom_2048.jpg",
-   "available": false
+   "available": true
   },
   {
    "name": "6A_L0_Hall",
@@ -505,7 +505,7 @@
    "level": "L0",
    "file": "panos/6A_L0_Hall.jpg",
    "small": "panos/6A_L0_Hall_2048.jpg",
-   "available": false
+   "available": true
   },
   {
    "name": "6A_L0_Kitchen",
@@ -514,7 +514,7 @@
    "level": "L0",
    "file": "panos/6A_L0_Kitchen.jpg",
    "small": "panos/6A_L0_Kitchen_2048.jpg",
-   "available": false
+   "available": true
   },
   {
    "name": "6A_L0_Livingroom",
@@ -523,7 +523,7 @@
    "level": "L0",
    "file": "panos/6A_L0_Livingroom.jpg",
    "small": "panos/6A_L0_Livingroom_2048.jpg",
-   "available": false
+   "available": true
   },
   {
    "name": "6A_L1_Bedroom1",

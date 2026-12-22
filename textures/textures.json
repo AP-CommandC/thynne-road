@@ -1,0 +1,93 @@
+{
+ "brick_grey": {
+  "file": "textures/brick_grey.jpg",
+  "size": [
+   1.8,
+   1.8
+  ]
+ },
+ "brick_buff": {
+  "file": "textures/brick_buff.jpg",
+  "size": [
+   1.8,
+   1.8
+  ]
+ },
+ "brick_yellow": {
+  "file": "textures/brick_yellow.jpg",
+  "size": [
+   1.8,
+   1.8
+  ]
+ },
+ "brick_nbr_buff": {
+  "file": "textures/brick_nbr_buff.jpg",
+  "size": [
+   1.8,
+   1.8
+  ]
+ },
+ "brick_nbr_red": {
+  "file": "textures/brick_nbr_red.jpg",
+  "size": [
+   1.8,
+   1.8
+  ]
+ },
+ "rooftile": {
+  "file": "textures/rooftile.jpg",
+  "size": [
+   1.32,
+   1.6
+  ]
+ },
+ "asphalt_road": {
+  "file": "textures/asphalt_road.jpg",
+  "size": [
+   4.0,
+   4.0
+  ]
+ },
+ "asphalt_pavement": {
+  "file": "textures/asphalt_pavement.jpg",
+  "size": [
+   3.0,
+   3.0
+  ]
+ },
+ "paving_block": {
+  "file": "textures/paving_block.jpg",
+  "size": [
+   2.0,
+   2.0
+  ]
+ },
+ "gravel": {
+  "file": "textures/gravel.jpg",
+  "size": [
+   1.5,
+   1.5
+  ]
+ },
+ "paving_patio": {
+  "file": "textures/paving_patio.jpg",
+  "size": [
+   2.4,
+   2.4
+  ]
+ },
+ "grass": {
+  "file": "textures/grass.jpg",
+  "size": [
+   1.4,
+   1.4
+  ]
+ },
+ "fence": {
+  "file": "textures/fence.jpg",
+  "size": [
+   1.1,
+   1.1
+  ]
+ }
+}

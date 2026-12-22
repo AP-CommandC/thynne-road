@@ -49,8 +49,78 @@ scene.background = new THREE.Color(0xc5d9e8);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.08, 600);
 const hemi = new THREE.HemisphereLight(0xe4eefb, 0x8d8a78, 1.5);
 const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
-sun.position.set(-0.48, 0.76, 0.44).multiplyScalar(60);       // late afternoon, from the west-south-west
-scene.add(hemi, sun);
+scene.add(hemi, sun, sun.target);
+// Sun shadows over the two homes and their neighbours. The model does not move, so the shadow picture is
+// drawn again only when a model is loaded or shown (shadowsDirty), not on every frame.
+const SHADOW_ASK = new URLSearchParams(location.search).get('shadows');     // ?shadows=off, or a size such as 2048
+const SHADOWS = SHADOW_ASK !== 'off' && SHADOW_ASK !== '0';
+const SHADOW_SIZE = Math.min(4096, Math.max(512, parseInt(SHADOW_ASK, 10) || 4096));
+renderer.shadowMap.enabled = SHADOWS;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+sun.castShadow = SHADOWS;
+sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
+if (SHADOWS) { hemi.intensity = 1.0; sun.intensity = 3.4; }      // less fill and a stronger sun, so the shadows read
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.05;
+const SUN_DIR = new THREE.Vector3(-0.48, 0.76, 0.44).normalize();
+function aimSun(centre, half) {
+  sun.target.position.copy(centre);
+  sun.position.copy(centre).addScaledVector(SUN_DIR, 140);
+  const c = sun.shadow.camera;
+  c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 20; c.far = 300;
+  c.updateProjectionMatrix();
+  sun.target.updateMatrixWorld();
+}
+aimSun(new THREE.Vector3(0, 0, -16), 60);
+function shadowsDirty() { renderer.shadowMap.needsUpdate = true; }
+
+// Surface pictures (brick, roof tile, paving, grass) laid over the plain exterior model. The model carries
+// no picture coordinates, so each picture is placed from the position of the surface itself: along the wall
+// and up it, along the eaves and up the slope, or across the ground in line with the homes.
+const SURFACES = [
+  ['Nbr_Brick_Buff', 'brick_nbr_buff'], ['Nbr_Brick_Red', 'brick_nbr_red'], ['Brick_Grey_6A', 'brick_grey'],
+  ['Brick_Buff_6B', 'brick_buff'], ['Brick_Yellow_Stock', 'brick_yellow'], ['RoofTile_ClayBrown', 'rooftile'],
+  ['Asphalt_Road', 'asphalt_road'], ['Asphalt_Pavement', 'asphalt_pavement'], ['Paving_Block', 'paving_block'],
+  ['Paving_Patio', 'paving_patio'], ['Gravel', 'gravel'], ['Grass_Lawn', 'grass'], ['Fence_Timber', 'fence'],
+];
+const GROUND_AXIS = new THREE.Vector2(0.995, 0.095);          // the line of the two front walls, seen from above
+let surfaceInfo = null;
+const surfaceTex = new Map();
+function surfaceTexture(key) {
+  if (surfaceTex.has(key)) return surfaceTex.get(key);
+  const t = new THREE.TextureLoader().load(surfaceInfo[key].file, () => invalidate());
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  surfaceTex.set(key, t);
+  return t;
+}
+function surfaceMaterial(m, key) {
+  const size = surfaceInfo[key].size;
+  m.color.set(0xffffff);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uSurf = { value: surfaceTexture(key) };
+    sh.uniforms.uSurfSize = { value: new THREE.Vector2(size[0], size[1]) };
+    sh.uniforms.uSurfAxis = { value: GROUND_AXIS };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSurfPos;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSurfPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSurfPos;\nuniform sampler2D uSurf;\nuniform vec2 uSurfSize;\nuniform vec2 uSurfAxis;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 sn = normalize(cross(dFdx(vSurfPos), dFdy(vSurfPos)));
+        float sh = length(sn.xz);
+        vec2 suv;
+        if (sh < 0.35) suv = vec2(dot(vSurfPos.xz, uSurfAxis), dot(vSurfPos.xz, vec2(-uSurfAxis.y, uSurfAxis.x)));
+        else { vec2 st = vec2(-sn.z, sn.x) / sh; suv = vec2(dot(vSurfPos.xz, st), vSurfPos.y / sh); }
+        diffuseColor.rgb *= texture2D(uSurf, suv / uSurfSize).rgb;
+      }`);
+  };
+  m.customProgramCacheKey = () => 'surf-' + key;
+  m.needsUpdate = true;
+}
 try {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -131,8 +201,19 @@ function prepare(group, entry) {
       m.side = THREE.DoubleSide;
       m.envMapIntensity = 1.4;
       o.renderOrder = 2;
+    } else {
+      o.castShadow = true;
+      o.receiveShadow = true;
+      const hit = surfaceInfo && SURFACES.find(([word]) => o.name.includes(word));
+      if (hit && surfaceInfo[hit[1]]) surfaceMaterial(m, hit[1]);
     }
   });
+  if (!baked) {
+    const box = new THREE.Box3();
+    group.traverse((o) => { if (o.isMesh && o.name.includes('_main_') && /Brick_(Grey_6A|Buff_6B)|RoofTile/.test(o.name)) box.expandByObject(o); });
+    if (!box.isEmpty()) aimSun(box.getCenter(new THREE.Vector3()), 62);
+  }
+  shadowsDirty();
 }
 
 function loadModel(name) {
@@ -193,6 +274,7 @@ async function sync() {
   await Promise.all([...want].map(loadModel));
   if (token !== sync.token) return;
   for (const [name, rec] of models) if (rec.group) rec.group.visible = want.has(name);
+  shadowsDirty();
   const ext = models.get(first);
   setOffset(ext && ext.group, state.mode !== 'exterior');     // floors carry their own walls: let them win
   buildCeilings();
@@ -551,6 +633,10 @@ const ready = (async () => {
     const r = await fetch('config.json', { cache: 'no-cache' });
     if (r.ok) cfg = Object.assign(cfg, await r.json());
   } catch (e) { /* no config yet: the page still opens */ }
+  try {
+    const t = await fetch('textures/textures.json', { cache: 'no-cache' });
+    if (t.ok) surfaceInfo = await t.json();
+  } catch (e) { /* no surface pictures: the model shows in plain colours */ }
   cfg.models = cfg.models || []; cfg.rooms = (cfg.rooms || []).filter((r) => r.plot && r.level); cfg.panoramas = cfg.panoramas || [];
   for (const m of cfg.models) models.set(m.name, { entry: Object.assign({ baked: !!cfg.baked && m.baked !== false }, m), status: 'idle', group: null, promise: null });
   fillPanoList();
