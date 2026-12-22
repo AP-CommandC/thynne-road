@@ -1,0 +1,876 @@
+{
+ "title": "6A and 6B Thynne Road",
+ "version": 11,
+ "baked": true,
+ "levels": {
+  "L0": 0.15,
+  "L1": 2.85,
+  "L2": 5.55
+ },
+ "models": [
+  {
+   "name": "exterior",
+   "file": "models/exterior.glb",
+   "first_load": true,
+   "bytes": 5291304,
+   "baked": false
+  },
+  {
+   "name": "6A_L0",
+   "file": "models/6A_L0.glb",
+   "first_load": false,
+   "bytes": 2366216,
+   "baked": true,
+   "plot": "6A",
+   "level": "L0"
+  },
+  {
+   "name": "6A_L1",
+   "file": "models/6A_L1.glb",
+   "first_load": false,
+   "bytes": 1120340,
+   "baked": true,
+   "plot": "6A",
+   "level": "L1"
+  },
+  {
+   "name": "6A_L2",
+   "file": "models/6A_L2.glb",
+   "first_load": false,
+   "bytes": 995780,
+   "baked": true,
+   "plot": "6A",
+   "level": "L2"
+  },
+  {
+   "name": "6B_L0",
+   "file": "models/6B_L0.glb",
+   "first_load": false,
+   "bytes": 2256096,
+   "baked": true,
+   "plot": "6B",
+   "level": "L0"
+  },
+  {
+   "name": "6B_L1",
+   "file": "models/6B_L1.glb",
+   "first_load": false,
+   "bytes": 1271784,
+   "baked": true,
+   "plot": "6B",
+   "level": "L1"
+  },
+  {
+   "name": "6B_L2",
+   "file": "models/6B_L2.glb",
+   "first_load": false,
+   "bytes": 1125988,
+   "baked": true,
+   "plot": "6B",
+   "level": "L2"
+  }
+ ],
+ "rooms": [
+  {
+   "key": "6A_L0_Dining",
+   "plot": "6A",
+   "level": "L0",
+   "label": "Dining",
+   "position": [
+    -7.46,
+    21.22,
+    1.75
+   ]
+  },
+  {
+   "key": "6A_L0_Familyroom",
+   "plot": "6A",
+   "level": "L0",
+   "label": "Family room",
+   "position": [
+    -5.42,
+    24.3,
+    1.75
+   ]
+  },
+  {
+   "key": "6A_L0_Hall",
+   "plot": "6A",
+   "level": "L0",
+   "label": "Hall",
+   "position": [
+    -5.02,
+    13.66,
+    1.75
+   ]
+  },
+  {
+   "key": "6A_L0_Kitchen",
+   "plot": "6A",
+   "level": "L0",
+   "label": "Kitchen",
+   "position": [
+    -6.34,
+    17.58,
+    1.75
+   ]
+  },
+  {
+   "key": "6A_L0_Livingroom",
+   "plot": "6A",
+   "level": "L0",
+   "label": "Living room",
+   "position": [
+    -6.62,
+    12.46,
+    1.75
+   ]
+  },
+  {
+   "key": "6A_L1_Bedroom1",
+   "plot": "6A",
+   "level": "L1",
+   "label": "Bedroom 1",
+   "position": [
+    -5.74,
+    18.3,
+    4.45
+   ]
+  },
+  {
+   "key": "6A_L1_Landing",
+   "plot": "6A",
+   "level": "L1",
+   "label": "Landing",
+   "position": [
+    -6.26,
+    15.1,
+    4.45
+   ]
+  },
+  {
+   "key": "6A_L2_Bedroom2",
+   "plot": "6A",
+   "level": "L2",
+   "label": "Bedroom 2",
+   "position": [
+    -5.66,
+    18.1,
+    7.15
+   ]
+  },
+  {
+   "key": "6A_L2_Toplanding",
+   "plot": "6A",
+   "level": "L2",
+   "label": "Top landing",
+   "position": [
+    -5.78,
+    15.9,
+    7.15
+   ]
+  },
+  {
+   "key": "6B_L0_Dining",
+   "plot": "6B",
+   "level": "L0",
+   "label": "Dining",
+   "position": [
+    2.46,
+    22.26,
+    1.75
+   ]
+  },
+  {
+   "key": "6B_L0_Familyroom",
+   "plot": "6B",
+   "level": "L0",
+   "label": "Family room",
+   "position": [
+    -0.86,
+    22.7,
+    1.75
+   ]
+  },
+  {
+   "key": "6B_L0_Hall",
+   "plot": "6B",
+   "level": "L0",
+   "label": "Hall",
+   "position": [
+    -1.98,
+    15.14,
+    1.75
+   ]
+  },
+  {
+   "key": "6B_L0_Kitchen",
+   "plot": "6B",
+   "level": "L0",
+   "label": "Kitchen",
+   "position": [
+    1.14,
+    18.7,
+    1.75
+   ]
+  },
+  {
+   "key": "6B_L0_Livingroom",
+   "plot": "6B",
+   "level": "L0",
+   "label": "Living room",
+   "position": [
+    0.06,
+    12.62,
+    1.75
+   ]
+  },
+  {
+   "key": "6B_L1_Bedroom1",
+   "plot": "6B",
+   "level": "L1",
+   "label": "Bedroom 1",
+   "position": [
+    0.66,
+    19.3,
+    4.45
+   ]
+  },
+  {
+   "key": "6B_L1_Landing",
+   "plot": "6B",
+   "level": "L1",
+   "label": "Landing",
+   "position": [
+    0.7,
+    15.22,
+    4.45
+   ]
+  },
+  {
+   "key": "6B_L2_Bedroom2",
+   "plot": "6B",
+   "level": "L2",
+   "label": "Bedroom 2",
+   "position": [
+    0.3,
+    19.46,
+    7.15
+   ]
+  },
+  {
+   "key": "6B_L2_Toplanding",
+   "plot": "6B",
+   "level": "L2",
+   "label": "Top landing",
+   "position": [
+    0.38,
+    15.18,
+    7.15
+   ]
+  },
+  {
+   "key": "SITE_Street",
+   "plot": "SITE",
+   "level": "EXT",
+   "label": "Thynne Road",
+   "position": [
+    -2.8,
+    1.2,
+    1.927
+   ]
+  },
+  {
+   "key": "SITE_Street_Approach",
+   "plot": "SITE",
+   "level": "EXT",
+   "label": "Street approach",
+   "position": [
+    9,
+    -3,
+    1.673
+   ]
+  },
+  {
+   "key": "SITE_Garden_6A",
+   "plot": "SITE",
+   "level": "EXT",
+   "label": "6A rear garden",
+   "position": [
+    -6,
+    30.5,
+    1.774
+   ]
+  },
+  {
+   "key": "SITE_Garden_6B",
+   "plot": "SITE",
+   "level": "EXT",
+   "label": "6B rear garden",
+   "position": [
+    0.8,
+    30.5,
+    1.804
+   ]
+  },
+  {
+   "key": "6A_L1_Bathroom",
+   "plot": "6A",
+   "level": "L1",
+   "label": "Bathroom",
+   "position": [
+    -7.38,
+    13.86,
+    4.45
+   ]
+  },
+  {
+   "key": "6A_L1_Bedroom3",
+   "plot": "6A",
+   "level": "L1",
+   "label": "Bedroom 3",
+   "position": [
+    -6.26,
+    11.62,
+    4.45
+   ]
+  },
+  {
+   "key": "6A_L1_Bedroom5",
+   "plot": "6A",
+   "level": "L1",
+   "label": "Bedroom 5",
+   "position": [
+    -4.9,
+    15.26,
+    4.45
+   ]
+  },
+  {
+   "key": "6A_L1_EnsuiteB",
+   "plot": "6A",
+   "level": "L1",
+   "label": "En suite",
+   "position": [
+    -7.46,
+    18.86,
+    4.45
+   ]
+  },
+  {
+   "key": "6A_L2_Bedroom4",
+   "plot": "6A",
+   "level": "L2",
+   "label": "Bedroom 4",
+   "position": [
+    -5.7,
+    13.7,
+    7.15
+   ]
+  },
+  {
+   "key": "6A_L2_Ensuite",
+   "plot": "6A",
+   "level": "L2",
+   "label": "En suite",
+   "position": [
+    -4.3,
+    16.22,
+    7.15
+   ]
+  },
+  {
+   "key": "6B_L1_Bathroom",
+   "plot": "6B",
+   "level": "L1",
+   "label": "Bathroom",
+   "position": [
+    -0.62,
+    17.34,
+    4.45
+   ]
+  },
+  {
+   "key": "6B_L1_Bedroom3",
+   "plot": "6B",
+   "level": "L1",
+   "label": "Bedroom 3",
+   "position": [
+    0.58,
+    12.18,
+    4.45
+   ]
+  },
+  {
+   "key": "6B_L1_Bedroom4",
+   "plot": "6B",
+   "level": "L1",
+   "label": "Bedroom 4",
+   "position": [
+    -1.06,
+    14.22,
+    4.45
+   ]
+  },
+  {
+   "key": "6B_L1_Dressing",
+   "plot": "6B",
+   "level": "L1",
+   "label": "Dressing",
+   "position": [
+    -0.18,
+    19.58,
+    4.45
+   ]
+  },
+  {
+   "key": "6B_L1_Ensuite",
+   "plot": "6B",
+   "level": "L1",
+   "label": "En suite",
+   "position": [
+    -0.5,
+    20.9,
+    4.45
+   ]
+  },
+  {
+   "key": "6B_L2_Bedroom5",
+   "plot": "6B",
+   "level": "L2",
+   "label": "Bedroom 5",
+   "position": [
+    -1.82,
+    15.82,
+    7.15
+   ]
+  },
+  {
+   "key": "6B_L2_EnsuiteB",
+   "plot": "6B",
+   "level": "L2",
+   "label": "En suite",
+   "position": [
+    -1.06,
+    19.1,
+    7.15
+   ]
+  },
+  {
+   "key": "6B_L2_Study",
+   "plot": "6B",
+   "level": "L2",
+   "label": "Study",
+   "position": [
+    0.54,
+    13.9,
+    7.15
+   ]
+  },
+  {
+   "key": "6B_L2_Walkinwardrobe",
+   "plot": "6B",
+   "level": "L2",
+   "label": "Walk-in wardrobe",
+   "position": [
+    0.46,
+    18.1,
+    7.15
+   ]
+  }
+ ],
+ "panoramas": [
+  {
+   "name": "6A_L0_Dining",
+   "label": "6A Dining",
+   "plot": "6A",
+   "level": "L0",
+   "file": "panos/6A_L0_Dining.jpg",
+   "small": "panos/6A_L0_Dining_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L0_Familyroom",
+   "label": "6A Family room",
+   "plot": "6A",
+   "level": "L0",
+   "file": "panos/6A_L0_Familyroom.jpg",
+   "small": "panos/6A_L0_Familyroom_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L0_Hall",
+   "label": "6A Hall",
+   "plot": "6A",
+   "level": "L0",
+   "file": "panos/6A_L0_Hall.jpg",
+   "small": "panos/6A_L0_Hall_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L0_Kitchen",
+   "label": "6A Kitchen",
+   "plot": "6A",
+   "level": "L0",
+   "file": "panos/6A_L0_Kitchen.jpg",
+   "small": "panos/6A_L0_Kitchen_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L0_Livingroom",
+   "label": "6A Living room",
+   "plot": "6A",
+   "level": "L0",
+   "file": "panos/6A_L0_Livingroom.jpg",
+   "small": "panos/6A_L0_Livingroom_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L1_Bedroom1",
+   "label": "6A Bedroom 1",
+   "plot": "6A",
+   "level": "L1",
+   "file": "panos/6A_L1_Bedroom1.jpg",
+   "small": "panos/6A_L1_Bedroom1_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L1_Landing",
+   "label": "6A Landing",
+   "plot": "6A",
+   "level": "L1",
+   "file": "panos/6A_L1_Landing.jpg",
+   "small": "panos/6A_L1_Landing_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L2_Bedroom2",
+   "label": "6A Bedroom 2",
+   "plot": "6A",
+   "level": "L2",
+   "file": "panos/6A_L2_Bedroom2.jpg",
+   "small": "panos/6A_L2_Bedroom2_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L2_Toplanding",
+   "label": "6A Top landing",
+   "plot": "6A",
+   "level": "L2",
+   "file": "panos/6A_L2_Toplanding.jpg",
+   "small": "panos/6A_L2_Toplanding_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L0_Dining",
+   "label": "6B Dining",
+   "plot": "6B",
+   "level": "L0",
+   "file": "panos/6B_L0_Dining.jpg",
+   "small": "panos/6B_L0_Dining_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L0_Familyroom",
+   "label": "6B Family room",
+   "plot": "6B",
+   "level": "L0",
+   "file": "panos/6B_L0_Familyroom.jpg",
+   "small": "panos/6B_L0_Familyroom_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L0_Hall",
+   "label": "6B Hall",
+   "plot": "6B",
+   "level": "L0",
+   "file": "panos/6B_L0_Hall.jpg",
+   "small": "panos/6B_L0_Hall_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L0_Kitchen",
+   "label": "6B Kitchen",
+   "plot": "6B",
+   "level": "L0",
+   "file": "panos/6B_L0_Kitchen.jpg",
+   "small": "panos/6B_L0_Kitchen_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L0_Livingroom",
+   "label": "6B Living room",
+   "plot": "6B",
+   "level": "L0",
+   "file": "panos/6B_L0_Livingroom.jpg",
+   "small": "panos/6B_L0_Livingroom_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L1_Bedroom1",
+   "label": "6B Bedroom 1",
+   "plot": "6B",
+   "level": "L1",
+   "file": "panos/6B_L1_Bedroom1.jpg",
+   "small": "panos/6B_L1_Bedroom1_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L1_Landing",
+   "label": "6B Landing",
+   "plot": "6B",
+   "level": "L1",
+   "file": "panos/6B_L1_Landing.jpg",
+   "small": "panos/6B_L1_Landing_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L2_Bedroom2",
+   "label": "6B Bedroom 2",
+   "plot": "6B",
+   "level": "L2",
+   "file": "panos/6B_L2_Bedroom2.jpg",
+   "small": "panos/6B_L2_Bedroom2_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L2_Toplanding",
+   "label": "6B Top landing",
+   "plot": "6B",
+   "level": "L2",
+   "file": "panos/6B_L2_Toplanding.jpg",
+   "small": "panos/6B_L2_Toplanding_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "SITE_Street",
+   "label": "Thynne Road",
+   "plot": "SITE",
+   "level": "EXT",
+   "file": "panos/SITE_Street.jpg",
+   "small": "panos/SITE_Street_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "SITE_Street_Approach",
+   "label": "Street approach",
+   "plot": "SITE",
+   "level": "EXT",
+   "file": "panos/SITE_Street_Approach.jpg",
+   "small": "panos/SITE_Street_Approach_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "SITE_Garden_6A",
+   "label": "6A rear garden",
+   "plot": "SITE",
+   "level": "EXT",
+   "file": "panos/SITE_Garden_6A.jpg",
+   "small": "panos/SITE_Garden_6A_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "SITE_Garden_6B",
+   "label": "6B rear garden",
+   "plot": "SITE",
+   "level": "EXT",
+   "file": "panos/SITE_Garden_6B.jpg",
+   "small": "panos/SITE_Garden_6B_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L1_Bathroom",
+   "label": "6A Bathroom",
+   "plot": "6A",
+   "level": "L1",
+   "file": "panos/6A_L1_Bathroom.jpg",
+   "small": "panos/6A_L1_Bathroom_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L1_Bedroom3",
+   "label": "6A Bedroom 3",
+   "plot": "6A",
+   "level": "L1",
+   "file": "panos/6A_L1_Bedroom3.jpg",
+   "small": "panos/6A_L1_Bedroom3_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L1_Bedroom5",
+   "label": "6A Bedroom 5",
+   "plot": "6A",
+   "level": "L1",
+   "file": "panos/6A_L1_Bedroom5.jpg",
+   "small": "panos/6A_L1_Bedroom5_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L1_EnsuiteB",
+   "label": "6A En suite",
+   "plot": "6A",
+   "level": "L1",
+   "file": "panos/6A_L1_EnsuiteB.jpg",
+   "small": "panos/6A_L1_EnsuiteB_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L2_Bedroom4",
+   "label": "6A Bedroom 4",
+   "plot": "6A",
+   "level": "L2",
+   "file": "panos/6A_L2_Bedroom4.jpg",
+   "small": "panos/6A_L2_Bedroom4_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6A_L2_Ensuite",
+   "label": "6A En suite",
+   "plot": "6A",
+   "level": "L2",
+   "file": "panos/6A_L2_Ensuite.jpg",
+   "small": "panos/6A_L2_Ensuite_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L1_Bathroom",
+   "label": "6B Bathroom",
+   "plot": "6B",
+   "level": "L1",
+   "file": "panos/6B_L1_Bathroom.jpg",
+   "small": "panos/6B_L1_Bathroom_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L1_Bedroom3",
+   "label": "6B Bedroom 3",
+   "plot": "6B",
+   "level": "L1",
+   "file": "panos/6B_L1_Bedroom3.jpg",
+   "small": "panos/6B_L1_Bedroom3_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L1_Bedroom4",
+   "label": "6B Bedroom 4",
+   "plot": "6B",
+   "level": "L1",
+   "file": "panos/6B_L1_Bedroom4.jpg",
+   "small": "panos/6B_L1_Bedroom4_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L1_Dressing",
+   "label": "6B Dressing",
+   "plot": "6B",
+   "level": "L1",
+   "file": "panos/6B_L1_Dressing.jpg",
+   "small": "panos/6B_L1_Dressing_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L1_Ensuite",
+   "label": "6B En suite",
+   "plot": "6B",
+   "level": "L1",
+   "file": "panos/6B_L1_Ensuite.jpg",
+   "small": "panos/6B_L1_Ensuite_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L2_Bedroom5",
+   "label": "6B Bedroom 5",
+   "plot": "6B",
+   "level": "L2",
+   "file": "panos/6B_L2_Bedroom5.jpg",
+   "small": "panos/6B_L2_Bedroom5_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L2_EnsuiteB",
+   "label": "6B En suite",
+   "plot": "6B",
+   "level": "L2",
+   "file": "panos/6B_L2_EnsuiteB.jpg",
+   "small": "panos/6B_L2_EnsuiteB_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L2_Study",
+   "label": "6B Study",
+   "plot": "6B",
+   "level": "L2",
+   "file": "panos/6B_L2_Study.jpg",
+   "small": "panos/6B_L2_Study_2048.jpg",
+   "available": false
+  },
+  {
+   "name": "6B_L2_Walkinwardrobe",
+   "label": "6B Walk-in wardrobe",
+   "plot": "6B",
+   "level": "L2",
+   "file": "panos/6B_L2_Walkinwardrobe.jpg",
+   "small": "panos/6B_L2_Walkinwardrobe_2048.jpg",
+   "available": false
+  }
+ ],
+ "views": [
+  {
+   "name": "01_street_approach",
+   "label": "Street approach",
+   "group": "Exterior",
+   "file": "views/01_street_approach.jpg",
+   "thumb": "views/thumbs/01_street_approach.jpg"
+  },
+  {
+   "name": "02_front_elevation",
+   "label": "Front elevation",
+   "group": "Exterior",
+   "file": "views/02_front_elevation.jpg",
+   "thumb": "views/thumbs/02_front_elevation.jpg"
+  },
+  {
+   "name": "03_aerial",
+   "label": "Aerial",
+   "group": "Exterior",
+   "file": "views/03_aerial.jpg",
+   "thumb": "views/thumbs/03_aerial.jpg"
+  },
+  {
+   "name": "04_rear_elevation",
+   "label": "Rear elevation",
+   "group": "Exterior",
+   "file": "views/04_rear_elevation.jpg",
+   "thumb": "views/thumbs/04_rear_elevation.jpg"
+  },
+  {
+   "name": "05_rear_garden_6A",
+   "label": "Rear garden, 6A",
+   "group": "Exterior",
+   "file": "views/05_rear_garden_6A.jpg",
+   "thumb": "views/thumbs/05_rear_garden_6A.jpg"
+  },
+  {
+   "name": "06_rear_garden_6B",
+   "label": "Rear garden, 6B",
+   "group": "Exterior",
+   "file": "views/06_rear_garden_6B.jpg",
+   "thumb": "views/thumbs/06_rear_garden_6B.jpg"
+  },
+  {
+   "name": "07_kitchen_family_6A",
+   "label": "Kitchen and family room, 6A",
+   "group": "Interior",
+   "file": "views/07_kitchen_family_6A.jpg",
+   "thumb": "views/thumbs/07_kitchen_family_6A.jpg"
+  },
+  {
+   "name": "08_kitchen_family_6B",
+   "label": "Kitchen and family room, 6B",
+   "group": "Interior",
+   "file": "views/08_kitchen_family_6B.jpg",
+   "thumb": "views/thumbs/08_kitchen_family_6B.jpg"
+  }
+ ],
+ "films": []
+}

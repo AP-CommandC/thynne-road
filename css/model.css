@@ -1,0 +1,40 @@
+/* The 3D page: full-height stage under the two-row menu. */
+html,body{height:100%}
+body.model{margin:0;overflow:hidden;background:#dfe7ea;color:#153b34;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+#stage{position:fixed;inset:var(--barH) 0 0 0;overflow:hidden;background:linear-gradient(#bfd6e6,#e9eee8 70%)}
+#view{display:block;width:100%;height:100%;touch-action:none;outline:none;cursor:grab}
+#view:active{cursor:grabbing}
+#veil{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#f4f3ecf2;color:#173f36;text-align:center;padding:24px;transition:opacity .35s}
+#veil[hidden]{display:none}
+#veil.soft{background:none;inset:auto 0 26px 0;pointer-events:none}
+#veil.soft p{background:#fffef9;padding:9px 16px;border-radius:10px;box-shadow:0 6px 24px #102f2930;font-size:14px}
+#veil.soft .spin{display:none}
+#veil p{margin:0;font:400 20px/1.3 Georgia,serif;max-width:32ch}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid #c9d5c9;border-top-color:#173f36;animation:spin 1s linear infinite}
+#veil.done .spin{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+#hint{position:absolute;left:16px;bottom:14px;margin:0;font-size:13px;color:#24453d;background:#fffef9d9;padding:6px 11px;border-radius:8px;pointer-events:none}
+#hint:empty{display:none}
+#pad{position:absolute;right:16px;bottom:16px;display:grid;grid-template-columns:repeat(3,46px);gap:6px}
+#pad[hidden]{display:none}
+#pad button{height:46px;border:0;border-radius:10px;background:#fffef9;color:#173f36;font:20px Arial;box-shadow:0 3px 12px #102f2930;cursor:pointer}
+#pad button:hover{background:#e6ece1}
+#pad button[data-k=ArrowDown]{grid-column:2}
+#pad button:focus-visible,#pano button:focus-visible,#pano select:focus-visible{outline:3px solid #bd864a;outline-offset:2px}
+#pano{position:absolute;inset:0;pointer-events:none}
+#pano[hidden]{display:none}
+#pano header{pointer-events:auto;position:absolute;left:12px;right:12px;top:12px;display:flex;align-items:center;gap:8px;background:#fffef9;border-radius:12px;padding:8px 8px 8px 16px;box-shadow:0 8px 30px #102f2938}
+#pano header strong{flex:1;font:400 19px/1.2 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pano select{font:550 13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial;color:inherit;background:#fffef9;border:1px solid #cbd6c8;border-radius:8px;height:36px;padding:0 8px;max-width:44vw;cursor:pointer}
+#pano header button{min-width:38px;height:38px;border:0;border-radius:8px;background:#eaefe6;color:#173f36;font:22px Arial;cursor:pointer}
+#pano header button:hover{background:#dce4d7}
+#panowait{pointer-events:auto;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#173c35;color:#fcf9ef;text-align:center;padding:90px 24px 24px}
+#panowait[hidden]{display:none}
+#panowait h2{font:400 clamp(30px,4vw,52px)/1.1 Georgia,serif;letter-spacing:-.03em;margin:0 0 12px}
+#panowait p{margin:0 auto 24px;max-width:38ch;color:#d3e0db}
+#panowait button{font:600 14px/1 inherit;font-family:inherit;padding:14px 20px;border:0;background:#eeead7;color:#173c35;cursor:pointer}
+#panowait button:hover{background:#fff}
+#panohint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);margin:0;font-size:13px;color:#24453d;background:#fffef9d9;padding:6px 11px;border-radius:8px}
+#bar .tail .opt svg{width:18px;height:18px}
+@media(max-width:700px){#pano header strong{font-size:16px}#pano select{max-width:36vw}#hint{display:none}}
