@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js';
 
 const $ = (q) => document.querySelector(q);
 const TEST = new URLSearchParams(location.search).has('test');   // tests draw single frames by hand
@@ -18,15 +18,16 @@ const FFL = { L0: 0.15, L1: 2.85, L2: 5.55 };
 const CEILING = { L0: 2.48, L1: 2.49, L2: 2.40 };
 const LEVEL_WORD = { L0: 'Ground floor', L1: 'First floor', L2: 'Second floor' };
 const CENTRE = { '6A': [-5.8, 17.4], '6B': [0.4, 18.0], both: [-2.9, 17.6] };
-const OUT = [
-  ['street', 'Street', [-3, -7.5, 1.7], [-3, 12, 3.4]],
-  ['entrance', 'Entrance', [-2.9, 2.6, 1.7], [-2.9, 12, 1.9]],
-  ['aerial', 'Aerial', [-23, -13, 21], [-3, 17, 2]],
-  ['rear', 'Rear', [-3, 43, 4.5], [-3, 25, 3]],
-  ['gardens', 'Gardens', [9, 52, 15], [-3, 30, 0]],
+const OUT = [                                        // name, label, camera, looking at, lens, light that suits it
+  ['street', 'Street', [6.8, -5.2, 2.2], [-3.6, 13, 3.1], 46],
+  ['front', 'Front', [-3.6, -4.6, 1.75], [-3.0, 12, 3.5], 52],
+  ['entrance', 'Entrance', [-2.9, 2.6, 1.7], [-2.9, 12, 2.1], 50],
+  ['aerial', 'Aerial', [-23, -13, 21], [-3, 17, 2], 45],
+  ['rear', 'Rear', [-3, 43, 4.5], [-3, 25, 3], 45],
+  ['gardens', 'Gardens', [-0.4, 41.5, 12.5], [-2.4, 22, 2.6], 52],
 ];
 
-const state = { mode: 'exterior', out: 'street', plot: '6A', level: 'L0', room: null, fplot: 'both', flevel: 'whole', pano: null };
+const state = { mode: 'exterior', out: 'street', plot: '6A', level: 'L0', room: null, fplot: 'both', flevel: 'whole', pano: null, light: 'morning', when: 'approved' };
 let cfg = { models: [], rooms: [], panoramas: [], baked: false };
 const models = new Map();          // name -> { entry, status, group, promise }
 let hash = '';
@@ -42,97 +43,50 @@ try {
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xc5d9e8);
+scene.background = new THREE.Color(0xccd8e2);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.08, 600);
-const hemi = new THREE.HemisphereLight(0xe4eefb, 0x8d8a78, 1.5);
-const sun = new THREE.DirectionalLight(0xfff0dc, 2.6);
+const sun = new THREE.DirectionalLight(0xffefd9, 4.3);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x8d8a78, 0);     // only used while a floor is open
 scene.add(hemi, sun, sun.target);
-// Sun shadows over the two homes and their neighbours. The model does not move, so the shadow picture is
-// drawn again only when a model is loaded or shown (shadowsDirty), not on every frame.
+scene.fog = new THREE.FogExp2(0xccd6de, 0.0028);
+// Sun shadows. The model does not move, so the shadow picture is drawn again only when a model is loaded or
+// shown, or when the light changes (shadowsDirty), not on every frame.
 const SHADOW_ASK = new URLSearchParams(location.search).get('shadows');     // ?shadows=off, or a size such as 2048
 const SHADOWS = SHADOW_ASK !== 'off' && SHADOW_ASK !== '0';
-const SHADOW_SIZE = Math.min(4096, Math.max(512, parseInt(SHADOW_ASK, 10) || 4096));
+const SHADOW_SIZE = Math.min(renderer.capabilities.maxTextureSize, 8192, Math.max(512, parseInt(SHADOW_ASK, 10) || (innerWidth < 800 ? 2048 : 4096)));
+renderer.localClippingEnabled = true;          // floor views lift the roof off the two homes only
 renderer.shadowMap.enabled = SHADOWS;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 sun.castShadow = SHADOWS;
 sun.shadow.mapSize.set(SHADOW_SIZE, SHADOW_SIZE);
-if (SHADOWS) { hemi.intensity = 1.0; sun.intensity = 3.4; }      // less fill and a stronger sun, so the shadows read
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.05;
-const SUN_DIR = new THREE.Vector3(-0.48, 0.76, 0.44).normalize();
-function aimSun(centre, half) {
-  sun.target.position.copy(centre);
-  sun.position.copy(centre).addScaledVector(SUN_DIR, 140);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
+sun.shadow.radius = 1.6;
+const shadowsDirty = () => { renderer.shadowMap.needsUpdate = true; };
+let kit = null;                     // surface pictures, sky and air grid, once fetched
+const SKY_SUN = 214;                // where the sun stands in the sky picture, degrees across it
+function setLight(name) {
+  state.light = name;
+  const s = sunSettings(name), d = sunDirection(name), centre = B(-3, 16, 2);
+  sun.color.set(s.colour); sun.intensity = s.power;
+  sun.target.position.copy(centre); sun.position.copy(centre).addScaledVector(d, 120);
   const c = sun.shadow.camera;
-  c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 20; c.far = 300;
-  c.updateProjectionMatrix();
-  sun.target.updateMatrixWorld();
+  c.left = -46; c.right = 46; c.top = 34; c.bottom = -34; c.near = 20; c.far = 240;
+  c.updateProjectionMatrix(); sun.target.updateMatrixWorld();
+  // turn the sky so its bright side stands where the sun is
+  const turn = Math.atan2(d.z, d.x) - (SKY_SUN / 360 - 0.5) * Math.PI * 2;
+  scene.backgroundRotation.set(0, turn, 0); scene.environmentRotation.set(0, turn, 0);
+  shadowsDirty(); paintLight(); invalidate();
 }
-aimSun(new THREE.Vector3(0, 0, -16), 60);
-function shadowsDirty() { renderer.shadowMap.needsUpdate = true; }
-
-// Surface pictures (brick, roof tile, paving, grass) laid over the plain exterior model. The model carries
-// no picture coordinates, so each picture is placed from the position of the surface itself: along the wall
-// and up it, along the eaves and up the slope, or across the ground in line with the homes.
-const SURFACES = [
-  ['Nbr_Brick_Buff', 'brick_nbr_buff'], ['Nbr_Brick_Red', 'brick_nbr_red'], ['Brick_Grey_6A', 'brick_grey'],
-  ['Brick_Buff_6B', 'brick_buff'], ['Brick_Yellow_Stock', 'brick_yellow'], ['RoofTile_ClayBrown', 'rooftile'],
-  ['Asphalt_Road', 'asphalt_road'], ['Asphalt_Pavement', 'asphalt_pavement'], ['Paving_Block', 'paving_block'],
-  ['Paving_Patio', 'paving_patio'], ['Gravel', 'gravel'], ['Grass_Lawn', 'grass'], ['Fence_Timber', 'fence'],
-];
-const GROUND_AXIS = new THREE.Vector2(0.995, 0.095);          // the line of the two front walls, seen from above
-let surfaceInfo = null;
-const surfaceTex = new Map();
-function surfaceTexture(key) {
-  if (surfaceTex.has(key)) return surfaceTex.get(key);
-  const t = new THREE.TextureLoader().load(surfaceInfo[key].file, () => invalidate());
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  surfaceTex.set(key, t);
-  return t;
-}
-function surfaceMaterial(m, key) {
-  const size = surfaceInfo[key].size;
-  m.color.set(0xffffff);
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uSurf = { value: surfaceTexture(key) };
-    sh.uniforms.uSurfSize = { value: new THREE.Vector2(size[0], size[1]) };
-    sh.uniforms.uSurfAxis = { value: GROUND_AXIS };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSurfPos;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvSurfPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSurfPos;\nuniform sampler2D uSurf;\nuniform vec2 uSurfSize;\nuniform vec2 uSurfAxis;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-      {
-        vec3 sn = normalize(cross(dFdx(vSurfPos), dFdy(vSurfPos)));
-        float sh = length(sn.xz);
-        vec2 suv;
-        if (sh < 0.35) suv = vec2(dot(vSurfPos.xz, uSurfAxis), dot(vSurfPos.xz, vec2(-uSurfAxis.y, uSurfAxis.x)));
-        else { vec2 st = vec2(-sn.z, sn.x) / sh; suv = vec2(dot(vSurfPos.xz, st), vSurfPos.y / sh); }
-        diffuseColor.rgb *= texture2D(uSurf, suv / uSurfSize).rgb;
-      }`);
-  };
-  m.customProgramCacheKey = () => 'surf-' + key;
-  m.needsUpdate = true;
-}
-try {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.35;
-  pmrem.dispose();
-} catch (e) { /* reflections are a nicety */ }
+function paintLight() { document.querySelectorAll('#light11 button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.light === state.light))); }
 const world = new THREE.Group();
 scene.add(world);
 const markers = new THREE.Group();
 scene.add(markers);
-const ceilings = new THREE.Group();
-scene.add(ceilings);
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100);
 
 const orbit = new OrbitControls(camera, canvas);
@@ -163,11 +117,9 @@ function draw() {
     panoCam.updateProjectionMatrix();
   }
   if (state.pano && panoMat.map) {
-    renderer.clippingPlanes = [];
     panoCam.rotation.set(panoLook.pitch, panoLook.yaw, 0, 'YXZ');
     renderer.render(panoScene, panoCam);
   } else {
-    renderer.clippingPlanes = state.mode === 'floors' && state.flevel !== 'whole' ? [clip] : [];
     renderer.render(scene, camera);
   }
   frames++;
@@ -183,36 +135,19 @@ addEventListener('resize', invalidate);
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 
-function prepare(group, entry) {
-  const baked = !!(entry.baked);
+// Every part gets its finished surface; copies of trees and tiles are drawn together.
+const finished = new Map();
+function dress(group, inside) {
   group.traverse((o) => {
     if (!o.isMesh) return;
-    const m = o.material;
-    o.frustumCulled = true;
-    if (baked && (m.emissiveMap || m.map)) {
-      const tex = m.emissiveMap || m.map;         // the lighting is already in the picture
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      o.material = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: m.side });
-      if (entry.gain && entry.gain !== 1) o.material.color.setScalar(entry.gain);   // optional brightness trim from config.json
-    } else if (m.transparent || m.opacity < 0.99) {
-      m.transparent = true;
-      m.depthWrite = false;
-      m.side = THREE.DoubleSide;
-      m.envMapIntensity = 1.4;
-      o.renderOrder = 2;
-    } else {
-      o.castShadow = true;
-      o.receiveShadow = true;
-      const hit = surfaceInfo && SURFACES.find(([word]) => o.name.includes(word));
-      if (hit && surfaceInfo[hit[1]]) surfaceMaterial(m, hit[1]);
-    }
+    const name = o.material.name, home = inside || (o.name || o.parent.name || '').startsWith('home'), key = (inside ? 'in ' : home ? 'home ' : '') + name;
+    if (!finished.has(key)) { const m = makeMaterial(name, kit, inside); if (home) { m.clippingPlanes = [clip]; m.clipShadows = true; } finished.set(key, m); }
+    o.material = finished.get(key);
+    const clear = o.material.transparent;
+    o.castShadow = !clear && !o.material.isMeshBasicMaterial; o.receiveShadow = !clear;
+    if (clear) o.renderOrder = 2;
+    if (o.isInstancedMesh) o.frustumCulled = false;
   });
-  if (!baked) {
-    const box = new THREE.Box3();
-    group.traverse((o) => { if (o.isMesh && o.name.includes('_main_') && /Brick_(Grey_6A|Buff_6B)|RoofTile/.test(o.name)) box.expandByObject(o); });
-    if (!box.isEmpty()) aimSun(box.getCenter(new THREE.Vector3()), 62);
-  }
   shadowsDirty();
 }
 
@@ -222,16 +157,20 @@ function loadModel(name) {
   if (rec.promise) return rec.promise;
   rec.status = 'loading';
   rec.promise = new Promise((resolve) => {
-    loader.load(rec.entry.file, (gltf) => {
+    loader.load(rec.entry.file, async (gltf) => {
       rec.group = gltf.scene;
       rec.group.name = name;
-      prepare(rec.group, rec.entry);
+      if (name === firstLoadName()) {
+        kit = await kitReady; kit.approvedAir = kit.approvedAir || kit.air.tex.value;                       // nothing is shown until its surfaces are here: no black walls
+        scene.background = kit.sky; scene.environment = kit.env; scene.environmentIntensity = 0.95; scene.backgroundIntensity = 1.0;
+        dress(rec.group, false);
+      } else { await roomsReady(); dress(rec.group, true); }
       rec.group.visible = false;
       world.add(rec.group);
       rec.status = 'ready';
       resolve(rec);
     }, (ev) => {
-      if (name === firstLoadName() && ev.total) veilText.textContent = 'Loading the model: ' + Math.round(100 * ev.loaded / ev.total) + '%';
+      if (name === firstLoadName() && ev.total) progress(ev.loaded / ev.total);
     }, () => {
       rec.status = 'error';
       resolve(rec);
@@ -239,20 +178,13 @@ function loadModel(name) {
   });
   return rec.promise;
 }
+let roomKit = null;
+const roomsReady = () => (roomKit = roomKit || kitReady.then((k) => loadRooms(renderer, k)));
+let modelPart = 0, pictures = 0;
+function progress(part) { if (part !== undefined) modelPart = part; veilText.textContent = 'Loading the model: ' + Math.min(99, Math.round(60 * modelPart + 40 * Math.min(1, pictures / 38))) + '%'; }
+const kitReady = loadSurfaces(renderer, () => { pictures++; progress(); });
 const firstLoadName = () => (cfg.models.find((m) => m.first_load) || cfg.models[0] || {}).name;
 const levelModel = (plot, level) => cfg.models.find((m) => m.plot === plot && m.level === level);
-
-function setOffset(group, on) {
-  if (!group) return;
-  group.traverse((o) => {
-    if (o.isMesh && o.material.polygonOffset !== on) {
-      o.material.polygonOffset = on;
-      o.material.polygonOffsetFactor = on ? 2 : 0;
-      o.material.polygonOffsetUnits = on ? 6 : 0;
-      o.material.needsUpdate = true;
-    }
-  });
-}
 
 // Show the right models for the current view, fetching a floor the first time it is opened.
 async function sync() {
@@ -273,11 +205,7 @@ async function sync() {
   if (waiting.length && models.get(first) && models.get(first).status === 'ready') note('Loading ' + (state.mode === 'floors' ? 'the floor' : 'this floor'));
   await Promise.all([...want].map(loadModel));
   if (token !== sync.token) return;
-  for (const [name, rec] of models) if (rec.group) rec.group.visible = want.has(name);
-  shadowsDirty();
-  const ext = models.get(first);
-  setOffset(ext && ext.group, state.mode !== 'exterior');     // floors carry their own walls: let them win
-  buildCeilings();
+  showLoaded();
   buildMarkers();
   const failed = [...want].filter((n) => models.get(n) && models.get(n).status === 'error');
   if (!cfg.models.length) done('The 3D model is being prepared. The gallery and planning drawings are on the home page.');
@@ -291,20 +219,41 @@ function done(text) { veil.hidden = false; veil.className = 'done'; veilText.tex
 function note(text) { veil.hidden = false; veil.className = 'soft'; veilText.textContent = text; }
 function clearNote() { veil.hidden = true; veil.className = ''; }
 
-function buildCeilings() {
-  ceilings.clear();
-  if (state.mode !== 'interior') return;
-  const m = levelModel(state.plot, state.level);
-  const rec = m && models.get(m.name);
-  if (!rec || !rec.group) return;
-  const box = new THREE.Box3().setFromObject(rec.group);
-  if (box.isEmpty()) return;
-  const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.1, size.x - 0.3), Math.max(0.1, size.z - 0.3)),
-    new THREE.MeshStandardMaterial({ color: 0xf5f4ef, roughness: 0.95, side: THREE.DoubleSide }));
-  plane.rotation.x = Math.PI / 2;
-  plane.position.set(mid.x, FFL[state.level] + CEILING[state.level], mid.z);
-  ceilings.add(plane);
+// Whatever has arrived is shown: from outside the rooms are seen through the windows.
+function showLoaded() {
+  const today = state.when === 'existing' && state.mode === 'exterior' && existing.group;       // the site as it stands now
+  const first = firstLoadName();
+  for (const [name, rec] of models) {
+    if (!rec.group) continue;
+    rec.group.visible = name === first || !today;
+    if (name === first) for (const part of rec.group.children) if (/^(home|new)/.test(part.name)) part.visible = !today;
+  }
+  if (existing.group) existing.group.visible = !!today;
+  if (kit) kit.air.tex.value = today ? existing.air : kit.approvedAir;
+  const within = state.mode === 'interior', glass = finished.get('home M_Glass_Clear');
+  if (glass) { glass.opacity = within ? 0.06 : 0.24; glass.envMapIntensity = within ? 0.4 : 1.8; }
+  renderer.toneMappingExposure = within ? 1.15 : 1;
+  if (kit) kit.push.value = state.mode === 'exterior' ? 0.05 : 0;
+  shadowsDirty(); invalidate();
+}
+// The garage, pool house, summer house and hedges on the plots today. Fetched the first time Existing is chosen.
+const existing = { group: null, air: null, promise: null };
+function loadExisting() {
+  existing.promise = existing.promise || Promise.all([kitReady, loadAir('models/air_existing'), loader.loadAsync('models/existing.glb')]).then(([, air, gltf]) => {
+    existing.air = air.tex.value; dress(gltf.scene, false); existing.group = gltf.scene; world.add(gltf.scene);
+  }).catch(() => { existing.promise = null; });
+  return existing.promise;
+}
+async function setWhen(when) {
+  state.when = when; paint(); address(false);
+  if (when === 'existing' && !existing.group) { note('Loading the site as it is today'); await loadExisting(); if (existing.group) clearNote(); else { state.when = 'approved'; paint(); note('The existing site could not be loaded'); } }
+  showLoaded();
+}
+
+// Once the first view is up, fetch the rooms quietly so they are there behind the glass and open at once.
+async function fetchRest() {
+  if (navigator.connection && navigator.connection.saveData) return;
+  for (const level of ['L0', 'L1', 'L2']) { await Promise.all(['6A', '6B'].map((p) => { const m = levelModel(p, level); return m && loadModel(m.name); })); showLoaded(); }
 }
 
 // ---------------------------------------------------------------- rooms and markers
@@ -340,12 +289,13 @@ function buildMarkers() {
 }
 
 // ---------------------------------------------------------------- cameras
+const TESTCAM = (p, t, f) => { setOrbit(B(...p), B(...t), f); };
 const look = { yaw: 0, pitch: 0 };
 function applyLook() { camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ'); }
 function faceTowards(target) {
   const d = target.clone().sub(camera.position);
   look.yaw = Math.atan2(-d.x, -d.z);
-  look.pitch = 0;
+  look.pitch = -0.07;
   applyLook();
 }
 function setOrbit(pos, target, fov = 45) {
@@ -353,20 +303,25 @@ function setOrbit(pos, target, fov = 45) {
   orbit.enabled = true;
   // on a tall phone screen stand further back so both homes still fit across the view
   const aspect = (canvas.clientWidth || 16) / (canvas.clientHeight || 9);
-  if (aspect < 1.25) pos = target.clone().add(pos.clone().sub(target).multiplyScalar(Math.min(2.4, 1.25 / aspect)));
+  if (aspect < 1.25) {                                // a tall screen: a wider lens; only the high views step back, because a step back at eye level ends in a hedge
+    const near = pos.y < 6;
+    camera.fov = Math.min(near ? 74 : 62, fov * 1.25 / aspect); camera.updateProjectionMatrix();
+    pos = target.clone().add(pos.clone().sub(target).multiplyScalar(Math.min(near ? 1 : 1.7, 1.25 / aspect)));
+  }
   camera.position.copy(pos);
   orbit.target.copy(target);
   orbit.update();
 }
 function enterRoom(room) {
   orbit.enabled = false;
-  camera.fov = 72; camera.near = 0.06; camera.updateProjectionMatrix();
+  camera.fov = canvas.clientWidth < canvas.clientHeight ? 84 : 66; camera.near = 0.06; camera.updateProjectionMatrix();
   const c = CENTRE[state.plot];
-  const z = FFL[state.level] + 1.6;
-  const p = room && room.position ? room.position : [c[0], c[1], z];
+  const z = FFL[state.level] + 1.55;
+  const s = room && room.view, p = s || (room && room.position) || [c[0], c[1]];       // view: where to stand, and which way to face
   camera.position.copy(B(p[0], p[1], z));
-  const target = B(c[0], c[1], z);
-  if (target.distanceTo(camera.position) < 1.2) target.copy(B(p[0], p[1] + 5, z));
+  const a = s ? THREE.MathUtils.degToRad(s[2]) : 0;
+  const target = s ? B(p[0] + Math.cos(a), p[1] + Math.sin(a), z) : B(c[0], c[1], z);
+  if (!s && target.distanceTo(camera.position) < 1.2) target.copy(B(p[0], p[1] + 5, z));
   faceTowards(target);
 }
 
@@ -376,6 +331,7 @@ function paint() {
   bar.dataset.mode = state.mode;
   document.querySelectorAll('#bar .modes button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.m === state.mode)));
   press('#out11 button', (b) => b.dataset.v === state.out);
+  press('#when11 button', (b) => b.dataset.w === state.when);
   press('#home11 button', (b) => b.dataset.p === state.plot);
   press('#level11 button', (b) => b.dataset.l === state.level);
   press('#plots11 button', (b) => b.dataset.p === state.fplot);
@@ -413,10 +369,11 @@ function address(push) {
 function go(mode, change = {}, push = true) {
   if (state.pano && !change.pano) closePano(false);
   state.mode = mode;
+  clip.constant = 100;
   if (mode === 'exterior') {
     if (change.out) state.out = change.out;
     const v = OUT.find((o) => o[0] === state.out) || OUT[0];
-    setOrbit(B(...v[2]), B(...v[3]));
+    setOrbit(B(...v[2]), B(...v[3]), v[4]);
   } else if (mode === 'interior') {
     if (change.plot) state.plot = change.plot;
     if (change.level) state.level = change.level;
@@ -628,29 +585,31 @@ $('#more10').onclick = () => { const p = $('#morepop'); p.hidden = !p.hidden; $(
 addEventListener('click', (e) => { if (!e.target.closest('#more10')) $('#morepop').hidden = true; });
 addEventListener('hashchange', () => { const h = location.hash.replace(/^#/, ''); if (h !== hash) { hash = h; route(h); } });
 
+document.querySelectorAll('#when11 button').forEach((b) => { b.onclick = () => setWhen(b.dataset.w); });
+document.querySelectorAll('#light11 button').forEach((b) => { b.onclick = () => setLight(b.dataset.light); });
+setLight('morning');
+let rest = null;
 const ready = (async () => {
   try {
     const r = await fetch('config.json', { cache: 'no-cache' });
     if (r.ok) cfg = Object.assign(cfg, await r.json());
   } catch (e) { /* no config yet: the page still opens */ }
-  try {
-    const t = await fetch('textures/textures.json', { cache: 'no-cache' });
-    if (t.ok) surfaceInfo = await t.json();
-  } catch (e) { /* no surface pictures: the model shows in plain colours */ }
   cfg.models = cfg.models || []; cfg.rooms = (cfg.rooms || []).filter((r) => r.plot && r.level); cfg.panoramas = cfg.panoramas || [];
   for (const m of cfg.models) models.set(m.name, { entry: Object.assign({ baked: !!cfg.baked && m.baked !== false }, m), status: 'idle', group: null, promise: null });
   fillPanoList();
+  if (new URLSearchParams(location.search).get('site') === 'existing') setWhen('existing');
   hash = location.hash.replace(/^#/, '');
   await route(hash, false);
+  if (!TEST) rest = fetchRest();
   return true;
 })();
 
 // For the site test: single frames on demand, and a look at what is loaded.
 window.v11 = {
   ready, go, route, openPano, closePano, key,
-  frame() { draw(); return frames; },
+  frame() { draw(); return frames; }, look(p, a) { look.yaw = THREE.MathUtils.degToRad(a - 90); camera.position.copy(B(...p)); applyLook(); }, rest: () => (rest = rest || fetchRest()), light: setLight, when: setWhen, cam: TESTCAM, renderer, scene,
   info() {
-    return { mode: state.mode, plot: state.plot, level: state.level, room: state.room && state.room.key, pano: state.pano,
+    return { when: state.when, light: state.light, existing: !!(existing.group && existing.group.visible), mode: state.mode, plot: state.plot, level: state.level, room: state.room && state.room.key, pano: state.pano,
       panoState: $('#pano').dataset.state || 'closed', frames,
       models: [...models].map(([name, r]) => ({ name, status: r.status, visible: !!(r.group && r.group.visible), baked: !!r.entry.baked })),
       triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
