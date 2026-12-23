@@ -5,8 +5,8 @@
 <meta name="description" content="Interactive model of the two approved homes at 6A and 6B Thynne Road in Billericay: exterior views, a walk through each floor and 360 degree views of the main rooms.">
 <meta name="theme-color" content="#173c35"><link rel="icon" href="data:,">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<link rel="stylesheet" href="css/bar.css">
-<link rel="stylesheet" href="css/model.css">
+<link rel="stylesheet" href="css/bar.css?v=20261222d">
+<link rel="stylesheet" href="css/model.css?v=20261222d">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -18,13 +18,14 @@
 <div class="r2" role="toolbar" aria-label="View choices">
 <div class="set exterior"><div class="chips" id="out11" aria-label="Viewpoints"></div><div class="seg" id="when11" aria-label="Site"><button data-w="existing">Existing</button><button data-w="approved">Approved</button></div><div class="seg" id="light11" aria-label="Light"><button data-light="morning">Morning</button><button data-light="afternoon">Afternoon</button></div><select id="out360" aria-label="360 degree views outside" hidden></select></div>
 <div class="set interior"><div class="seg" id="home11" aria-label="Home"><button data-p="6A">6A</button><button data-p="6B">6B</button></div><div class="seg" id="level11" aria-label="Floor"><button data-l="L0">Ground</button><button data-l="L1">First</button><button data-l="L2">Second</button></div><div class="chips" id="rooms11" aria-label="Rooms"></div><div class="tail"><button class="opt" id="pano11"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12c3 3 15 3 18 0M12 3c-3 5-3 13 0 18M12 3c3 5 3 13 0 18"/></svg><span>360° view</span></button></div></div>
-<div class="set floors"><div class="seg" id="plots11" aria-label="Homes"><button data-p="both">Both</button><button data-p="6A">6A</button><button data-p="6B">6B</button></div><div class="seg" id="floor11" aria-label="Floor"><button data-l="whole">Whole house</button><button data-l="L0">Ground</button><button data-l="L1">First</button><button data-l="L2">Second</button></div></div>
+<div class="set floors"><div class="seg" id="plots11" aria-label="Homes"><button data-p="both">Both</button><button data-p="6A">6A</button><button data-p="6B">6B</button></div><div class="seg" id="floor11" aria-label="Floor"><button data-l="whole">Whole house</button><button data-l="L0">Ground</button><button data-l="L1">First</button><button data-l="L2">Second</button></div><div class="seg" id="walls11" aria-label="Walls"><button data-h="half">Half walls</button><button data-h="full">Full walls</button></div><button class="opt" id="stuff11">Furniture</button><button class="opt" id="names11">Room names</button></div>
 </div></div>
 <div class="pop10" id="morepop" hidden><a href="index.html">Home</a><a href="index.html#views">Gallery</a><a href="index.html#plans">Planning drawings</a></div>
 
 <main id="stage" aria-label="Interactive model">
 <canvas id="view" tabindex="0" aria-label="Model of 6A and 6B Thynne Road. Drag to look around."></canvas>
 <div id="veil" role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><p id="veiltext">Loading the model</p></div>
+<div id="names" aria-label="Rooms on this floor" hidden></div>
 <p id="hint"></p>
 <div id="pad" aria-label="Move" hidden><button data-k="ArrowLeft" aria-label="Turn left">↶</button><button data-k="ArrowUp" aria-label="Step forward">↑</button><button data-k="ArrowRight" aria-label="Turn right">↷</button><button data-k="ArrowDown" aria-label="Step back">↓</button></div>
 <section id="pano" hidden aria-label="360 degree room view">
@@ -34,5 +35,5 @@
 </section>
 </main>
 <noscript><p style="padding:120px 6%">This page needs JavaScript to show the 3D model. The <a href="index.html#views">gallery</a> and the <a href="index.html#plans">planning drawings</a> work without it.</p></noscript>
-<script type="module" src="js/viewer.js"></script>
+<script type="module" src="js/viewer.js?v=20261222d"></script>
 </body></html>

@@ -19,7 +19,7 @@
    "name": "6A_L0",
    "file": "models/6A_L0.glb",
    "first_load": false,
-   "bytes": 1564544,
+   "bytes": 1586088,
    "baked": false,
    "plot": "6A",
    "level": "L0"
@@ -28,7 +28,7 @@
    "name": "6A_L1",
    "file": "models/6A_L1.glb",
    "first_load": false,
-   "bytes": 526796,
+   "bytes": 532248,
    "baked": false,
    "plot": "6A",
    "level": "L1"
@@ -37,7 +37,7 @@
    "name": "6A_L2",
    "file": "models/6A_L2.glb",
    "first_load": false,
-   "bytes": 534968,
+   "bytes": 543348,
    "baked": false,
    "plot": "6A",
    "level": "L2"
@@ -46,7 +46,7 @@
    "name": "6B_L0",
    "file": "models/6B_L0.glb",
    "first_load": false,
-   "bytes": 1508344,
+   "bytes": 1533272,
    "baked": false,
    "plot": "6B",
    "level": "L0"
@@ -55,7 +55,7 @@
    "name": "6B_L1",
    "file": "models/6B_L1.glb",
    "first_load": false,
-   "bytes": 603864,
+   "bytes": 617064,
    "baked": false,
    "plot": "6B",
    "level": "L1"
@@ -64,7 +64,7 @@
    "name": "6B_L2",
    "file": "models/6B_L2.glb",
    "first_load": false,
-   "bytes": 610172,
+   "bytes": 615852,
    "baked": false,
    "plot": "6B",
    "level": "L2"

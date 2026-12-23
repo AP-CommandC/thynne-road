@@ -52,13 +52,14 @@ export function sunDirection(name) {
 export const sunSettings = (name) => SUN[name];
 
 const base = 'surfaces/';
-const picture = (url, srgb) => new Promise((ok, no) => new THREE.TextureLoader().load(url, (t) => {
+export const V = '?v=20261222d';          // change with every release, here, in viewer.js and in model.html, so a browser never mixes old and new files
+const picture = (url, srgb) => new Promise((ok, no) => new THREE.TextureLoader().load(url + V, (t) => {
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; ok(t);
 }, undefined, no));
 
 // Everything the outside needs besides the model itself, fetched before the first picture is drawn.
 export async function loadSurfaces(renderer, onStep = () => {}) {
-  const info = await (await fetch(base + 'surfaces.json')).json();
+  const info = await (await fetch(base + 'surfaces.json' + V)).json();
   const none = () => { const t = new THREE.Data3DTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, 1); t.format = THREE.RGBAFormat; t.needsUpdate = true; return { value: t }; };
   const kit = { info, maps: {}, sky: null, env: null, leaves: null, air: null, push: { value: 0.05 },
     room: { on: { value: 0 }, a: none(), d: none(), min: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3(1, 1, 1) }, top: { value: 1 } } };
@@ -83,7 +84,7 @@ export async function loadSurfaces(renderer, onStep = () => {}) {
 }
 // The rooms: their surface pictures and the light that daylight and lamps leave in the air of each room.
 export async function loadRooms(renderer, kit) {
-  const info = await (await fetch(base + 'rooms.json')).json(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), jobs = [];
+  const info = await (await fetch(base + 'rooms.json' + V)).json(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), jobs = [];
   for (const k of Object.keys(info)) {
     const m = {};
     const tune = (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; };
@@ -93,27 +94,39 @@ export async function loadRooms(renderer, kit) {
   }
   jobs.push(picture(base + 'furnishings.webp', true).then((t) => { t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; kit.sheet = t; }));
   jobs.push((async () => {
-    const [box, raw] = await Promise.all([fetch('models/rooms_light.json').then((r) => r.json()), unpacked('models/rooms_light.bin')]);
-    const [x, y, z] = box.dim, n = x * y * z, r = kit.room;
-    [r.a, r.d].forEach((u, i) => {
-      const out = new Uint8Array(n * 4).fill(255);
-      for (let c = 0; c < 3; c++) for (let p = 0; p < n; p++) out[p * 4 + c] = raw[(i * 3 + c) * n + p];
-      const t = new THREE.Data3DTexture(out, x, y, z);
-      t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; u.value = t;
-    });
+    const [box, raw] = await Promise.all([fetch('models/rooms_light.json' + V).then((r) => r.json()), unpacked('models/rooms_light.bin')]);
+    const r = kit.room; kit.box = box;
+    kit.lit = lightGrid(box, raw); [r.a.value, r.d.value] = kit.lit;
     r.min.value.set(...box.min); r.size.value.set(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]); r.top.value = box.top;
   })());
   await Promise.all(jobs);
   kit.room.on.value = 1;
 }
+function lightGrid(box, raw) {                       // two pictures in depth: how much light, and which way it comes
+  const [x, y, z] = box.dim, n = x * y * z;
+  return [0, 1].map((i) => {
+    const out = new Uint8Array(n * 4).fill(255);
+    for (let c = 0; c < 3; c++) for (let p = 0; p < n; p++) out[p * 4 + c] = raw[(i * 3 + c) * n + p];
+    const t = new THREE.Data3DTexture(out, x, y, z);
+    t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    return t;
+  });
+}
+// With the furniture switched off the rooms take the light of empty rooms, so no shadows are left on the floor.
+export async function bareRooms(kit, bare) {
+  kit.bare = bare;
+  if (bare && !kit.unlit) kit.unlit = unpacked('models/rooms_light_empty.bin').then((raw) => lightGrid(kit.box, raw));
+  const pair = bare ? await kit.unlit : kit.lit;
+  if (kit.bare === bare && pair) [kit.room.a.value, kit.room.d.value] = pair;
+}
 async function unpacked(url) {
-  const raw = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  const raw = new Uint8Array(await (await fetch(url + V)).arrayBuffer());
   if (raw[0] !== 0x1f || raw[1] !== 0x8b) return raw;
   return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 // A coarse grid of how open the air is at each point and from which side, used to shade corners, eaves and planting.
 export async function loadAir(url) {
-  const [box, raw] = await Promise.all([fetch(url + '.json').then((r) => r.json()), unpacked(url + '.bin')]);
+  const [box, raw] = await Promise.all([fetch(url + '.json' + V).then((r) => r.json()), unpacked(url + '.bin')]);
   const [x, y, z] = box.dim, n = x * y * z, out = new Uint8Array(n * 4);
   for (let c = 0; c < 4; c++) for (let i = 0; i < n; i++) out[i * 4 + c] = raw[c * n + i];
   const t = new THREE.Data3DTexture(out, x, y, z);
