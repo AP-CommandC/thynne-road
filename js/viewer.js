@@ -6,9 +6,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { bareRooms, loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js?v=20261223c';
-import { V } from './surfaces.js?v=20261223c';
-import { DOORS } from './rooms.js?v=20261223c';
+import { bareRooms, loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js?v=20261223d';
+import { V } from './surfaces.js?v=20261223d';
+import { DOORS } from './rooms.js?v=20261223d';
 
 const $ = (q) => document.querySelector(q);
 const TEST = new URLSearchParams(location.search).has('test');   // tests draw single frames by hand
@@ -303,7 +303,7 @@ async function showCaps(key) {
       for (let i = 0; i < n; i++) { pos[i * 3] = v[i * 2] / 1000; pos[i * 3 + 2] = -v[i * 2 + 1] / 1000; nor[i * 3 + 1] = 1; }
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(t);
       const m = new THREE.Mesh(geo, ink);
-      m.position.y = data[key].z - 0.001; m.receiveShadow = true; m.castShadow = true;
+      m.position.y = data[key].z + 0.003; m.receiveShadow = true; m.castShadow = true;
       g.add(m);
     }
     ink.side = THREE.DoubleSide;
@@ -312,7 +312,7 @@ async function showCaps(key) {
   for (const g of caps.group.children) g.visible = g.name === key;
   shadowsDirty(); invalidate();
 }
-const namesBox = $('#names'), SMALL = { '6A_L0': [['Store', -7.34, 14.38], ['WC', -4.36, 15.68]], '6B_L0': [['Pantry', 2, 17.27], ['WC', -1.96, 16.62]], '6B_L1': [['Store', 1.75, 17.29]], '6A_L2': [['Walk-in wardrobe', -4.75, 18.96]] };
+const namesBox = $('#names'), SMALL = { '6A_L0': [['Store', -7.34, 14.38], ['WC', -4.36, 15.68]], '6B_L0': [['Pantry', 2, 17.27], ['WC', -1.96, 16.62]], '6B_L1': [['Store', 1.75, 17.29]], '6A_L2': [['Walk-in wardrobe', -7.1, 18.1]] };
 let names = [];
 function buildNames(on) {
   const key = on ? state.flevel + state.fplot : '';
