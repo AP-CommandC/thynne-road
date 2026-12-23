@@ -2,7 +2,7 @@
 (() => {
   const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
   const NAME = { L0: 'ground floor', L1: 'first floor', L2: 'second floor' }, state = { l: 'L0', w: 'half', f: '1' };
-  const file = (h, s) => `views/floors/${s.l}_${h}_${s.w}_${s.f}.webp`;
+  const file = (h, s) => `views/floors/${s.l}_${h}_${s.w}_${s.f}.webp?v=20261223c`;
   function draw() {
     for (const h of ['6A', '6B']) {
       const img = $('#pic' + h);

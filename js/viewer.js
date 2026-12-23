@@ -6,9 +6,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { bareRooms, loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js?v=20261223b';
-import { V } from './surfaces.js?v=20261223b';
-import { DOORS } from './rooms.js?v=20261223b';
+import { bareRooms, loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js?v=20261223c';
+import { V } from './surfaces.js?v=20261223c';
+import { DOORS } from './rooms.js?v=20261223c';
 
 const $ = (q) => document.querySelector(q);
 const TEST = new URLSearchParams(location.search).has('test');   // tests draw single frames by hand
