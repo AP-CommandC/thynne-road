@@ -16,17 +16,10 @@ body.model{margin:0;overflow:hidden;background:#dfe7ea;color:#1f2a30;font:16px/1
 @media(prefers-reduced-motion:reduce){.spin{animation:none}}
 #hint{position:absolute;left:16px;bottom:14px;margin:0;font-size:13px;color:#1f2a30;background:#ffffffe6;padding:6px 11px;border-radius:0;pointer-events:none}
 #hint:empty{display:none}
-#pad{position:absolute;right:16px;bottom:16px;display:grid;grid-template-columns:repeat(3,46px);gap:6px}
-#pad[hidden]{display:none}
-#pad button{height:46px;border:0;border-radius:0;background:#fff;color:#1f2a30;font:20px Arial;box-shadow:none;cursor:pointer}
-#pad button:hover{background:#d3dce0}
-#pad button[data-k=ArrowDown]{grid-column:2}
-#pad button:focus-visible,#pano button:focus-visible,#pano select:focus-visible{outline:3px solid #4f5b33;outline-offset:2px}
 #pano{position:absolute;inset:0;pointer-events:none}
 #pano[hidden]{display:none}
-#pano header{pointer-events:auto;position:absolute;left:12px;right:12px;top:12px;display:flex;align-items:center;gap:8px;background:#fff;border-radius:0;padding:8px 8px 8px 16px;box-shadow:none}
-#pano header strong{flex:1;font:700 19px/1.2 Bitter,Rockwell,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pano select{font:700 13px "Source Sans 3",Calibri,Arial;color:inherit;background:#fff;border:1px solid #1f2a30;border-radius:0;height:36px;padding:0 8px;max-width:44vw;cursor:pointer}
+#pano header{pointer-events:auto;position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);display:flex;align-items:center;gap:4px;background:#fff;padding:4px}
+#pano header strong{font:700 18px/1.2 Bitter,Rockwell,Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
 #pano header button{min-width:38px;height:38px;border:0;border-radius:0;background:#fff;color:#1f2a30;font:22px Arial;cursor:pointer}
 #pano header button:hover{background:#d3dce0}
 #panowait{pointer-events:auto;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#1f2a30;color:#fff;text-align:center;padding:90px 24px 24px}
@@ -37,12 +30,18 @@ body.model{margin:0;overflow:hidden;background:#dfe7ea;color:#1f2a30;font:16px/1
 #panowait button:hover{background:#fff}
 #panohint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);margin:0;font-size:13px;color:#1f2a30;background:#ffffffe6;padding:6px 11px;border-radius:0}
 #bar .tail .opt svg{width:18px;height:18px}
-@media(max-width:700px){#pano header strong{font-size:16px}#pano select{max-width:36vw}#hint{display:none}}
+@media(max-width:700px){#pano header strong{font-size:15px;padding:0 2px}#panoclose{font-size:14px!important}#hint{display:none}}
 #names{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #names>*{position:absolute;left:0;top:0;white-space:nowrap;visibility:hidden;font:700 12px/1 "Source Sans 3",Calibri,Arial,sans-serif;color:#1f2a30;background:#fffffff2;border:0;border-radius:0;padding:7px 9px;box-shadow:none}
 #names button{pointer-events:auto;cursor:pointer}#names button:hover,#names button:focus-visible{background:#1f2a30;color:#fff;outline:none}
 #names span{font-weight:500;background:#ffffffcc;box-shadow:none;padding:5px 7px;font-size:11px}
 #bar .floors .opt{flex-shrink:0;color:#46545b}#bar .floors .opt[aria-pressed=true]{background:#1f2a30;border-color:#1f2a30;color:#fff}#bar .floors [hidden]{display:none}
 @media(max-width:700px){#names>*{font-size:11px;padding:5px 6px;border-radius:0}#names span{font-size:10px;padding:4px 5px}}
-#pano11[hidden]{display:none!important}
-#names>*{font-size:14px}#names span{font-size:13px}#hint,#panohint{font-size:15px}#pad button{border:1px solid #1f2a30}
+#names>*{font-size:14px}#names span{font-size:13px}#hint,#panohint{font-size:15px}
+
+#panoclose{font:400 16px/1 "Source Sans 3",Calibri,Arial,sans-serif!important;text-decoration:underline;text-underline-offset:4px;white-space:nowrap;padding:0 12px}
+#ways{position:absolute;inset:0;overflow:hidden}
+#ways button{pointer-events:auto;position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;min-height:40px;padding:0 14px;border:1px solid #1f2a30;border-radius:0;background:#fffffff2;color:#1f2a30;font:700 16px/1 "Source Sans 3",Calibri,Arial,sans-serif;cursor:pointer}
+#ways button:hover,#ways button:focus-visible{background:#1f2a30;color:#fff}
+#panoclose{gap:0;white-space:pre!important}#panohint[hidden]{display:none}#panohint{width:max-content;max-width:92%}
+@media(max-width:700px){#panotitle span,#panoclose span{display:none}#panoclose{text-transform:capitalize}#pano header strong{font-size:17px!important}#panohint{font-size:14px}#ways button{min-height:44px}}

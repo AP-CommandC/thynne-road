@@ -2,11 +2,11 @@
 <html lang="en-GB"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>3D model, 6 and 8 Thynne Road</title>
-<meta name="description" content="Interactive 3D model of 6 and 8 Thynne Road in Billericay, with the two approved homes 6A and 6B: exterior views, a walk through each floor and 360 degree views of the main rooms.">
+<meta name="description" content="Interactive 3D model of 6 and 8 Thynne Road in Billericay, with the two approved homes 6A and 6B: exterior views, each floor opened up, and a 360 degree view inside each room.">
 <meta name="theme-color" content="#1f2a30"><link rel="icon" href="data:,">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <link rel="stylesheet" href="css/bar.css?v=20261223a">
-<link rel="stylesheet" href="css/model.css?v=20261223a">
+<link rel="stylesheet" href="css/model.css?v=20261223b">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
 </script>
@@ -17,7 +17,7 @@
 <div class="pages"><a href="index.html">Front page</a><a href="index.html#pictures">Pictures</a><a href="planning.html">Planning</a><a href="index.html#contact">Contact</a></div><button id="more10" aria-label="More pages" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button></div>
 <div class="r2" role="toolbar" aria-label="View choices">
 <div class="set exterior"><div class="chips" id="out11" aria-label="Viewpoints"></div><div class="seg" id="when11" aria-label="Site"><button data-w="existing">Existing</button><button data-w="approved">Approved</button></div><div class="seg" id="light11" aria-label="Light"><button data-light="morning">Morning</button><button data-light="afternoon">Afternoon</button></div><select id="out360" aria-label="360 degree views outside" hidden></select></div>
-<div class="set interior"><div class="seg" id="home11" aria-label="Home"><button data-p="6A">6A</button><button data-p="6B">6B</button></div><div class="seg" id="level11" aria-label="Floor"><button data-l="L0">Ground</button><button data-l="L1">First</button><button data-l="L2">Second</button></div><div class="chips" id="rooms11" aria-label="Rooms"></div><div class="tail"><button class="opt" id="pano11"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12c3 3 15 3 18 0M12 3c-3 5-3 13 0 18M12 3c3 5 3 13 0 18"/></svg><span>360° view</span></button></div></div>
+<div class="set interior"><div class="seg" id="home11" aria-label="Home"><button data-p="6A">6A</button><button data-p="6B">6B</button></div><div class="seg" id="level11" aria-label="Floor"><button data-l="L0">Ground</button><button data-l="L1">First</button><button data-l="L2">Second</button></div><div class="chips" id="rooms11" aria-label="Rooms"></div></div>
 <div class="set floors"><div class="seg" id="plots11" aria-label="Homes"><button data-p="both">Both</button><button data-p="6A">6A</button><button data-p="6B">6B</button></div><div class="seg" id="floor11" aria-label="Floor"><button data-l="whole">Whole house</button><button data-l="L0">Ground</button><button data-l="L1">First</button><button data-l="L2">Second</button></div><div class="seg" id="walls11" aria-label="Walls"><button data-h="half">Half walls</button><button data-h="full">Full walls</button></div><button class="opt" id="stuff11">Furniture</button><button class="opt" id="names11">Room names</button></div>
 </div></div>
 <div class="pop10" id="morepop" hidden><a href="index.html">Front page</a><a href="index.html#pictures">Pictures</a><a href="planning.html">Planning</a><a href="index.html#contact">Contact</a></div>
@@ -27,13 +27,13 @@
 <div id="veil" role="status" aria-live="polite"><div class="spin" aria-hidden="true"></div><p id="veiltext">Loading the model</p></div>
 <div id="names" aria-label="Rooms on this floor" hidden></div>
 <p id="hint"></p>
-<div id="pad" aria-label="Move" hidden><button data-k="ArrowLeft" aria-label="Turn left">↶</button><button data-k="ArrowUp" aria-label="Step forward">↑</button><button data-k="ArrowRight" aria-label="Turn right">↷</button><button data-k="ArrowDown" aria-label="Step back">↓</button></div>
 <section id="pano" hidden aria-label="360 degree room view">
-<header><strong id="panotitle"></strong><select id="panolist" aria-label="Choose a room"></select><button id="panoprev" aria-label="Previous room">‹</button><button id="panonext" aria-label="Next room">›</button><button id="panoclose" aria-label="Close the 360 degree view">×</button></header>
-<div id="panowait" hidden><div><h2>Panorama to follow</h2><p id="panowaittext">The 360° view of this room has not been added yet.</p><button id="panoback">Back to the model</button></div></div>
-<p id="panohint">Drag to look around</p>
+<div id="ways" aria-label="Ways out of this room"></div>
+<header><button id="panoprev" aria-label="Previous view">‹</button><strong id="panotitle"></strong><button id="panonext" aria-label="Next view">›</button><button id="panoclose">Back to the floors</button></header>
+<div id="panowait" hidden><div><h2>Panorama to follow</h2><p id="panowaittext">The 360° view of this room has not been added yet.</p><button id="panoback">Back to the floors</button></div></div>
+<p id="panohint">Drag to look around. Click a name to go there.</p>
 </section>
 </main>
 <noscript><p style="padding:120px 6%">This page needs JavaScript to show the 3D model. The <a href="index.html#pictures">pictures</a> and the <a href="planning.html">planning drawings</a> work without it.</p></noscript>
-<script type="module" src="js/viewer.js?v=20261222d"></script>
+<script type="module" src="js/viewer.js?v=20261223b"></script>
 </body></html>

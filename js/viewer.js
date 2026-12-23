@@ -1,12 +1,14 @@
 // 6A and 6B Thynne Road: model viewer.
-// Loads the exterior first, then each floor of each home only when it is opened.
+// Loads the exterior first, then each floor of each home only when it is opened. The inside of the rooms is shown
+// only as 360° pictures: the doorways and stairs in one picture lead to the next.
 // Reads config.json (models, rooms, panoramas, the "baked" flag). three.js comes from a pinned CDN copy.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { bareRooms, loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js?v=20261222d';
-import { V } from './surfaces.js?v=20261222d';
+import { bareRooms, loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js?v=20261223b';
+import { V } from './surfaces.js?v=20261223b';
+import { DOORS } from './rooms.js?v=20261223b';
 
 const $ = (q) => document.querySelector(q);
 const TEST = new URLSearchParams(location.search).has('test');   // tests draw single frames by hand
@@ -86,8 +88,6 @@ function setLight(name) {
 function paintLight() { document.querySelectorAll('#light11 button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.light === state.light))); }
 const world = new THREE.Group();
 scene.add(world);
-const markers = new THREE.Group();
-scene.add(markers);
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100), clipStuff = clip.clone();      // where the walls are cut; furniture stands taller than half-height walls
 
 const orbit = new OrbitControls(camera, canvas);
@@ -129,13 +129,14 @@ function draw(rest) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (w && h && (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio()))) {
     renderer.setSize(w, h, false);
-    camera.aspect = panoCam.aspect = w / h;
+    camera.aspect = panoCam.aspect = w / h; if (state.pano) fitPano();
     camera.updateProjectionMatrix();
     panoCam.updateProjectionMatrix();
   }
   if (state.pano && panoMat.map) {
     panoCam.rotation.set(panoLook.pitch, panoLook.yaw, 0, 'YXZ');
     renderer.render(panoScene, panoCam);
+    placeWays(w, h);
   } else {
     renderer.render(scene, camera);
     if (names.length) placeNames(w, h);
@@ -155,14 +156,14 @@ const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 
 // Every part gets its finished surface; copies of trees and tiles are drawn together.
-const finished = new Map(), loose = [], firm = [];       // loose: furniture, and what hangs on walls and ceilings
+const finished = new Map(), loose = [];       // loose: furniture, and what hangs on walls and ceilings
 function dress(group, inside) {
   group.traverse((o) => {
     if (!o.isMesh) return;
     const name = o.material.name, home = inside || (o.name || o.parent.name || '').startsWith('home'), part = inside ? (/^(furn|decor)\|/.exec(o.name) || /^(furn|decor)\|/.exec(o.parent.name || '') || [])[1] : '', key = (inside ? 'in ' : home ? 'home ' : '') + (part || '') + name;
     if (!finished.has(key)) { const m = makeMaterial(name, kit, inside); if (home) { m.clippingPlanes = [part ? clipStuff : clip]; m.clipShadows = true; } finished.set(key, m); }
     o.material = finished.get(key);
-    if (part) loose.push([o, part]); else if (home && !o.isInstancedMesh && !/Light_|RoofTile|Gutter/.test(name)) firm.push(o);
+    if (part) loose.push([o, part]);
     const clear = o.material.transparent;
     o.castShadow = !clear && !o.material.isMeshBasicMaterial; o.receiveShadow = !clear;
     if (clear) o.renderOrder = 2;
@@ -201,7 +202,7 @@ function loadModel(name) {
 let roomKit = null;
 const roomsReady = () => (roomKit = roomKit || kitReady.then((k) => loadRooms(renderer, k)));
 let modelPart = 0, pictures = 0;
-function progress(part) { if (part !== undefined) modelPart = part; veilText.textContent = 'Loading the model: ' + Math.min(99, Math.round(60 * modelPart + 40 * Math.min(1, pictures / 38))) + '%'; }
+function progress(part) { if (part !== undefined) modelPart = part; if (veil.className || state.mode === 'interior') return; veilText.textContent = 'Loading the model: ' + Math.min(99, Math.round(60 * modelPart + 40 * Math.min(1, pictures / 38))) + '%'; }
 const kitReady = loadSurfaces(renderer, () => { pictures++; progress(); });
 const firstLoadName = () => (cfg.models.find((m) => m.first_load) || cfg.models[0] || {}).name;
 const levelModel = (plot, level) => cfg.models.find((m) => m.plot === plot && m.level === level);
@@ -211,10 +212,7 @@ async function sync() {
   const want = new Set();
   const first = firstLoadName();
   if (first) want.add(first);
-  if (state.mode === 'interior') {
-    const m = levelModel(state.plot, state.level);
-    if (m) want.add(m.name);
-  } else if (state.mode === 'floors' && state.flevel !== 'whole') {
+  if (state.mode === 'floors' && state.flevel !== 'whole') {
     for (const p of state.fplot === 'both' ? ['6A', '6B'] : [state.fplot]) {
       const m = levelModel(p, state.flevel);
       if (m) want.add(m.name);
@@ -222,17 +220,16 @@ async function sync() {
   }
   if ([...want].some((n) => /_L2$/.test(n))) for (const p of ['6A', '6B']) { const m = levelModel(p, 'L2'); if (m) want.add(m.name); }   // the two lofts share one set of ceilings
   const token = (sync.token = (sync.token || 0) + 1);
+  if (models.get(first) && models.get(first).status !== 'ready') { veil.hidden = false; veil.className = ''; progress(); }
   const waiting = [...want].filter((n) => models.get(n) && models.get(n).status !== 'ready' && models.get(n).status !== 'error');
-  if (waiting.length && models.get(first) && models.get(first).status === 'ready') note('Loading ' + (state.mode === 'floors' ? 'the floor' : 'this floor'));
+  if (waiting.length && models.get(first) && models.get(first).status === 'ready') note('Loading ' + 'the floor');
   await Promise.all([...want].map(loadModel));
   if (token !== sync.token) return;
   showLoaded();
-  buildMarkers();
   const failed = [...want].filter((n) => models.get(n) && models.get(n).status === 'error');
   if (!cfg.models.length) done('The 3D model is being prepared. The gallery and planning drawings are on the home page.');
   else if (failed.includes(first)) done('The model could not be loaded. Please check the connection and reload the page.');
   else if (failed.length) note('This floor is not available yet');
-  else if (state.mode === 'interior' && !levelModel(state.plot, state.level)) note('This floor is not available yet');
   else clearNote();
   invalidate();
 }
@@ -251,14 +248,11 @@ function showLoaded() {
   }
   if (existing.group) existing.group.visible = !!today;
   const cut = state.mode === 'floors' && state.flevel !== 'whole';
-  for (const [o, part] of loose) o.visible = state.mode !== 'floors' || (state.stuff && !(cut && part === 'decor' && state.walls === 'half'));
+  for (const [o, part] of loose) o.visible = state.mode === 'exterior' || (state.stuff && !(cut && part === 'decor' && state.walls === 'half'));
   showCaps(cut ? state.flevel + '_' + state.walls : '');
   buildNames(cut && state.names);
   if (roomKit) roomKit.then(() => bareRooms(kit, state.mode === 'floors' && !state.stuff)).then(invalidate);
   if (kit) kit.air.tex.value = today ? existing.air : kit.approvedAir;
-  const within = state.mode === 'interior', glass = finished.get('home M_Glass_Clear');
-  if (glass) { glass.opacity = within ? 0.06 : 0.24; glass.envMapIntensity = within ? 0.4 : 1.8; }
-  renderer.toneMappingExposure = within ? 1.15 : 1;
   if (kit) kit.push.value = state.mode === 'exterior' ? 0.05 : 0;
   shadowsDirty(); invalidate();
 }
@@ -279,31 +273,20 @@ async function setWhen(when) {
 // Once the first view is up, fetch the rooms quietly so they are there behind the glass and open at once.
 async function fetchRest() {
   if (navigator.connection && navigator.connection.saveData) return;
+  await loadModel(firstLoadName());
   for (const level of ['L0', 'L1', 'L2']) { await Promise.all(['6A', '6B'].map((p) => { const m = levelModel(p, level); return m && loadModel(m.name); })); showLoaded(); }
 }
 
 // ---------------------------------------------------------------- rooms and markers
 const roomsFor = (plot, level) => cfg.rooms.filter((r) => r.plot === plot && (level === undefined || r.level === level));
 const outside = (r) => r.plot === 'SITE';
-// Open the 360° view of a room, moving the model view to match first.
-function showPano(room, push = true) { go(outside(room) ? 'exterior' : 'interior', outside(room) ? {} : { room }, false); return openPano(room.key, push); }
+function showPano(room, push = true) {
+  if (!outside(room)) return go('interior', { room }, push);
+  state.mode = 'exterior'; cutWalls(); showLoaded();
+  return openPano(room.key, push);
+}
 const hasPano = (room) => { const p = room && panoEntry(room.key); return !!(p && p.available); };
 const roomByKey = (key) => cfg.rooms.find((r) => r.key === key);
-const STAIRS = { '6A': [-7.65, 15.98], '6B': [2.13, 15.66] }, LEVELS = ['L0', 'L1', 'L2'];
-const dots = {};
-function dot(sign = '') {
-  if (dots[sign]) return dots[sign];
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = '#173f36'; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fill();
-  g.fillStyle = '#fffdf5';
-  if (sign) { g.font = 'bold 38px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(sign, 32, 33); }
-  else { g.beginPath(); g.arc(32, 32, 11, 0, 7); g.fill(); }
-  const t = dots[sign] = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 // ---------------------------------------------------------------- Floors: solid wall tops, and room names to click
 const caps = { group: new THREE.Group(), data: null };
 scene.add(caps.group);
@@ -339,7 +322,7 @@ function buildNames(on) {
   for (const p of on ? (state.fplot === 'both' ? ['6A', '6B'] : [state.fplot]) : []) {
     for (const r of roomsFor(p, state.flevel)) {
       const b = document.createElement('button');
-      b.textContent = r.label; b.title = 'Go into ' + p + ' ' + r.label.toLowerCase(); b.setAttribute('aria-label', b.title);
+      b.textContent = r.label; b.title = 'Look inside ' + p + ' ' + r.label.toLowerCase(); b.setAttribute('aria-label', b.title);
       b.onclick = () => go('interior', { room: r });
       names.push({ el: b, at: B(r.position[0], r.position[1], FFL[state.flevel] + 0.9), big: 1 });
     }
@@ -364,38 +347,8 @@ function placeNames(w, h) {
   }
 }
 
-function buildMarkers() {
-  markers.clear();
-  if (state.mode !== 'interior') return;
-  for (const r of roomsFor(state.plot, state.level)) {
-    if (!r.position || (state.room && r.key === state.room.key)) continue;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(), depthTest: false, transparent: true, opacity: 0.9, toneMapped: false }));
-    s.position.copy(B(r.position[0], r.position[1], r.position[2] - 0.55));
-    s.scale.setScalar(0.28);
-    s.renderOrder = 5;
-    s.userData.room = r;
-    markers.add(s);
-  }
-  const at = STAIRS[state.plot], i = LEVELS.indexOf(state.level);
-  for (const [step, sign, z] of [[1, '\u2191', 1.75], [-1, '\u2193', 0.75]]) {
-    const next = LEVELS[i + step], room = next && roomsFor(state.plot, next).find((r) => /landing|hall/i.test(r.label));
-    if (!room) continue;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(sign), depthTest: false, transparent: true, opacity: 0.95, toneMapped: false }));
-    s.position.copy(B(at[0], at[1], FFL[state.level] + z)); s.scale.setScalar(0.36); s.renderOrder = 5; s.userData.room = room;
-    markers.add(s);
-  }
-}
-
 // ---------------------------------------------------------------- cameras
 const TESTCAM = (p, t, f) => { setOrbit(B(...p), B(...t), f); };
-const look = { yaw: 0, pitch: 0 };
-function applyLook() { camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ'); }
-function faceTowards(target) {
-  const d = target.clone().sub(camera.position);
-  look.yaw = Math.atan2(-d.x, -d.z);
-  look.pitch = -0.07;
-  applyLook();
-}
 function setOrbit(pos, target, fov = 45, back = 1.7) {
   camera.fov = fov; camera.near = 0.3; camera.updateProjectionMatrix();
   orbit.enabled = true;
@@ -410,19 +363,6 @@ function setOrbit(pos, target, fov = 45, back = 1.7) {
   orbit.target.copy(target);
   orbit.update();
 }
-function enterRoom(room) {
-  orbit.enabled = false;
-  camera.fov = canvas.clientWidth < canvas.clientHeight ? 84 : 66; camera.near = 0.06; camera.updateProjectionMatrix();
-  const c = CENTRE[state.plot];
-  const z = FFL[state.level] + 1.55;
-  const s = room && room.view, p = s || (room && room.position) || [c[0], c[1]];       // view: where to stand, and which way to face
-  camera.position.copy(B(p[0], p[1], z));
-  const a = s ? THREE.MathUtils.degToRad(s[2]) : 0;
-  const target = s ? B(p[0] + Math.cos(a), p[1] + Math.sin(a), z) : B(c[0], c[1], z);
-  if (!s && target.distanceTo(camera.position) < 1.2) target.copy(B(p[0], p[1] + 5, z));
-  faceTowards(target);
-}
-
 // ---------------------------------------------------------------- the menu
 function press(sel, test) { document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', String(!!test(b)))); }
 function paint() {
@@ -451,14 +391,12 @@ function paint() {
   press('#rooms11 button', (b) => state.room && b.dataset.k === state.room.key);
   const on = $('#rooms11 [aria-pressed=true]');
   if (on && on.scrollIntoView && !TEST) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-  $('#pad').hidden = state.mode !== 'interior' || !!state.pano;
-  $('#pano11').hidden = !hasPano(state.room);
-  hint.textContent = state.pano ? '' : state.mode === 'interior' ? 'Drag to look around. Arrow keys or the buttons move you. Dots are other rooms.'
-    : state.mode === 'floors' && state.flevel !== 'whole' && state.names ? 'Drag to turn. Scroll or pinch to zoom. Click a room name to go in.' : 'Drag to turn the model. Scroll or pinch to zoom.';
+  hint.textContent = state.pano ? ''
+    : state.mode === 'floors' && state.flevel !== 'whole' && state.names ? 'Drag to turn. Scroll or pinch to zoom. Click a room name to look inside.' : 'Drag to turn the model. Scroll or pinch to zoom.';
 }
 function address(push) {
   let h = state.mode;
-  if (state.pano) h = 'pano-' + state.pano;
+  if (state.pano && state.mode === 'exterior') h = 'pano-' + state.pano;
   else if (state.mode === 'exterior') h = state.out === 'street' ? 'exterior' : 'exterior-' + state.out;
   else if (state.mode === 'interior') h = 'interior-' + state.plot + '-' + state.level + (state.room ? '-' + state.room.key.split('_').slice(2).join('_') : '');
   else h = 'floors' + (state.flevel !== 'whole' ? '-' + state.flevel : '') + (state.fplot !== 'both' ? '-' + state.fplot : '');
@@ -468,7 +406,7 @@ function address(push) {
 }
 
 function cutWalls() {
-  const whole = state.flevel === 'whole';
+  const whole = state.mode !== 'floors' || state.flevel === 'whole';
   clip.constant = whole ? 100 : FFL[state.flevel] + (state.walls === 'half' ? 1.2 : 2.3);
   clipStuff.constant = whole ? 100 : FFL[state.flevel] + 2.62;      // clear of the tops of wardrobes, below the next floor
 }
@@ -476,7 +414,7 @@ function floorOption(change) { Object.assign(state, change); cutWalls(); paint()
 
 // Change the view. `change` holds only what differs.
 function go(mode, change = {}, push = true) {
-  if (state.pano && !change.pano) closePano(false);
+  if (state.pano && mode !== 'interior') closePano(false);
   state.mode = mode;
   clip.constant = clipStuff.constant = 100;
   if (mode === 'exterior') {
@@ -484,16 +422,16 @@ function go(mode, change = {}, push = true) {
     const v = OUT.find((o) => o[0] === state.out) || OUT[0];
     setOrbit(B(...v[2]), B(...v[3]), v[4]);
   } else if (mode === 'interior') {
-    if (change.plot) state.plot = change.plot;
-    if (change.level) state.level = change.level;
-    let room = change.room || null;
-    if (room) { state.plot = room.plot; state.level = room.level; }
+    let room = change.room;
     if (!room) {
-      const list = roomsFor(state.plot, state.level);
-      room = list.find((r) => /hall|landing/i.test(r.label)) || list[0] || null;
+      const was = state.room, plot = change.plot || state.plot, level = change.level || state.level, list = roomsFor(plot, level);
+      room = (was && plot !== was.plot && level === was.level && list.find((r) => r.label === was.label)) || list.find((r) => /hall|landing/i.test(r.label)) || list[0];      // the same room in the other home, or the hall
     }
-    state.room = room;
-    enterRoom(room);
+    if (!room) return Promise.resolve();
+    state.plot = room.plot; state.level = room.level; state.room = room;
+    sync.token = (sync.token || 0) + 1;
+    namesBox.hidden = true; namesBox.dataset.key = '';
+    return openPano(room.key, push, change.face);
   } else {
     if (change.fplot) state.fplot = change.fplot;
     if (change.flevel) state.flevel = change.flevel;
@@ -533,56 +471,90 @@ function route(h, push = false) {
 const panoLoader = new THREE.TextureLoader();
 const panoEntry = (key) => cfg.panoramas.find((p) => p.name === key);
 function fillPanoList() {
-  const sel = $('#panolist');
-  sel.replaceChildren();
-  for (const plot of ['6A', '6B']) for (const level of ['L0', 'L1', 'L2']) {
-    const rooms = roomsFor(plot, level).filter(hasPano);
-    if (!rooms.length) continue;
-    const g = document.createElement('optgroup');
-    g.label = plot + ' · ' + LEVEL_WORD[level];
-    for (const r of rooms) {
-      g.append(new Option(r.label, r.key));
-    }
-    sel.append(g);
-  }
-  const out = roomsFor('SITE').filter(hasPano);
-  if (out.length) {
-    const g = document.createElement('optgroup');
-    g.label = 'Outside';
-    for (const r of out) g.append(new Option(r.label, r.key));
-    sel.append(g);
-  }
-  const box = $('#out360');
+  const out = roomsFor('SITE').filter(hasPano), box = $('#out360');
   box.replaceChildren(new Option('360° views outside', ''), ...out.map((r) => new Option(r.label, r.key)));
   box.hidden = !out.length;
 }
+// The names in the picture: each stands in its doorway or on its stair, and leads to the next picture.
+const waysBox = $('#ways'), ahead = new THREE.Vector3();
+let ways = [];
+const across = (room, to) => { const a = room.position, b = to.position; return 0.5 + Math.atan2(b[0] - a[0], b[1] - a[1]) / (2 * Math.PI); };
+const faceOf = (u) => Math.PI / 2 - (u - 0.5) * 2 * Math.PI;      // a place across the picture, as the way the camera faces
+function buildWays(room) {
+  ways = ((DOORS[room.key] || {}).ways || []).map(([key, u, stair]) => ({ to: roomByKey(key), u, stair })).filter((x) => hasPano(x.to)).map(({ to, u, stair }) => {
+    const b = document.createElement('button'), face = faceOf(u === 'to' ? across(room, to) : u);
+    b.textContent = outside(to) ? (/garden/i.test(to.label) ? 'Garden' : 'Street') : stair ? (stair === 'up' ? '\u2191 ' : '\u2193 ') + LEVEL_WORD[to.level] : outside(room) ? 'Inside ' + to.plot : to.label;
+    b.setAttribute('aria-label', 'Go to ' + (outside(to) ? to.label : to.plot + ' ' + to.label + ', ' + LEVEL_WORD[to.level].toLowerCase()));
+    b.dataset.to = to.key;
+    b.onclick = () => (outside(to) || outside(room) || stair || u === 'to' ? showPano(to) : go('interior', { room: to, face }));      // through a doorway you keep facing the way you were going
+    const p = stair === 'up' ? 0.12 : stair === 'down' ? -0.42 : -0.1;
+    return { el: b, at: new THREE.Vector3(-Math.sin(face) * Math.cos(p), Math.sin(p), -Math.cos(face) * Math.cos(p)) };
+  });
+  waysBox.replaceChildren(...ways.map((n) => n.el));
+  for (const n of ways) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; }
+}
+function placeWays(w, h) {
+  panoCam.updateMatrixWorld();
+  const used = [];
+  for (const n of ways) {
+    ahead.copy(n.at).applyMatrix4(panoCam.matrixWorldInverse);
+    const front = ahead.z < -0.05;
+    ahead.applyMatrix4(panoCam.projectionMatrix);
+    const x = (ahead.x + 1) * w / 2;
+    let y = (1 - ahead.y) * h / 2;
+    const ok = front && x > n.w / 2 && x < w - n.w / 2 && y > n.h / 2 && y < h - n.h / 2;
+    n.el.style.visibility = ok ? 'visible' : 'hidden';
+    if (!ok) continue;
+    for (const u of used) if (Math.abs(u[0] - x) < (u[2] + n.w) / 2 + 4 && Math.abs(u[1] - y) < (u[3] + n.h) / 2 + 4) y = u[1] + (u[3] + n.h) / 2 + 6;
+    used.push([x, y, n.w, n.h]);
+    n.el.style.transform = `translate(${(x - n.w / 2).toFixed(1)}px,${(y - n.h / 2).toFixed(1)}px)`;
+  }
+}
+// Every picture opens zoomed right back: wide is the widest view that still looks natural, and zooming only goes in from there.
+const zoom = { by: 1 };
+function fitPano() {
+  const a = panoCam.aspect, wide = a < 1 ? 118 : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(68)) / Math.max(a, 1.25)));
+  panoCam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(wide / 2)) * zoom.by)); panoCam.updateProjectionMatrix();
+}
+function zoomPano(k) { zoom.by = Math.max(0.25, Math.min(1, zoom.by * k)); fitPano(); invalidate(); }
 function showWaiting(room) {
   if (panoMat.map) { panoMat.map.dispose(); panoMat.map = null; panoMat.needsUpdate = true; }
   $('#panowaittext').textContent = 'The 360° view of ' + (outside(room) ? room.label : 'the ' + room.plot + ' ' + room.label.toLowerCase()) + ' has not been added yet.';
   $('#panowait').hidden = false;
   $('#panohint').hidden = true;
+  ways = []; waysBox.replaceChildren(); clearNote(); began();
   $('#pano').dataset.state = 'waiting';
   invalidate();
 }
-function openPano(key, push = true) {
+let smallPano = false, started = false;
+// The first picture is up: now fetch the model behind it, and the rooms next door.
+function began() { if (started || TEST) return; started = true; rest = rest || fetchRest(); }
+function fetchNextDoor() {
+  if (TEST || (navigator.connection && navigator.connection.saveData)) return;
+  for (const n of ways) { const p = panoEntry(n.el.dataset.to), i = new Image(); i.crossOrigin = 'anonymous'; i.src = (smallPano ? p.small : p.file) + V; }
+}
+function openPano(key, push = true, face) {
   const room = roomByKey(key);
   if (!room) return Promise.resolve();
   state.pano = key;
   $('#pano').hidden = false;
   $('#pano').dataset.room = key;
   $('#pano').dataset.state = 'loading';
-  $('#panotitle').textContent = (outside(room) ? 'Outside' : room.plot) + ' · ' + room.label;
-  $('#panolist').value = key;
-  $('#pano11').setAttribute('aria-expanded', 'true');
+  orbit.enabled = false; hint.textContent = '';
+  const long = (t) => { const e = document.createElement('span'); e.textContent = t; return e; };      // left out on a phone
+  $('#panotitle').replaceChildren(outside(room) ? long('Outside · ') : room.plot + ' · ', outside(room) ? '' : long(LEVEL_WORD[room.level] + ' · '), room.label);
+  for (const id of ['#panoclose', '#panoback']) $(id).replaceChildren(long('Back to the '), outside(room) ? 'model' : 'floors');
   paint();
   address(push);
   const p = panoEntry(key);
   if (!p || !p.available) { showWaiting(room); return Promise.resolve(); }
   $('#panowait').hidden = true;
   $('#panohint').hidden = false;
-  const small = Math.min(innerWidth, innerHeight) < 700 || renderer.capabilities.maxTextureSize < 4096;
+  const slow = setTimeout(() => { if (state.pano === key) note('Loading ' + (outside(room) ? 'the view' : 'the room')); }, panoMat.map ? 350 : 0);
+  const small = smallPano = Math.min(innerWidth, innerHeight) < 700 || renderer.capabilities.maxTextureSize < 4096;
   return new Promise((resolve) => {
     panoLoader.load((small ? p.small : p.file) + V, (tex) => {
+      clearTimeout(slow);
       if (state.pano !== key) { tex.dispose(); return resolve(); }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearFilter;
@@ -590,117 +562,66 @@ function openPano(key, push = true) {
       if (panoMat.map) panoMat.map.dispose();
       panoMat.map = tex;
       panoMat.needsUpdate = true;
-      panoLook.yaw = Math.PI / 2; panoLook.pitch = 0; panoCam.fov = 75; panoCam.updateProjectionMatrix();
-      $('#pano').dataset.state = 'shown';
+      panoLook.yaw = face === undefined ? faceOf((DOORS[key] || {}).first ?? 0.5) : face; panoLook.pitch = -0.06; zoom.by = 1; fitPano();
+      $('#pano').dataset.state = 'shown'; clearNote();
+      buildWays(room); fetchNextDoor(); began();
       invalidate();
       resolve();
-    }, undefined, () => { if (state.pano === key) showWaiting(room); resolve(); });
+    }, undefined, () => { clearTimeout(slow); if (state.pano === key) showWaiting(room); resolve(); });
   });
 }
 function closePano(push = true) {
-  state.pano = null;
+  state.pano = null; orbit.enabled = true; ways = []; waysBox.replaceChildren(); if (veil.className === 'soft') clearNote();
   $('#pano').hidden = true;
   $('#pano').dataset.state = 'closed';
-  $('#pano11').setAttribute('aria-expanded', 'false');
   if (panoMat.map) { panoMat.map.dispose(); panoMat.map = null; panoMat.needsUpdate = true; }
   paint();
   address(push);
   invalidate();
 }
+// Leaving a room goes to its floor seen from above; leaving a view outside goes back to the model.
+function leavePano() {
+  if (state.mode !== 'interior') { go('exterior'); return; }
+  go('floors', { flevel: state.level, fplot: state.fplot === 'both' || state.fplot === state.plot ? state.fplot : 'both' });
+}
 function stepPano(d) {
-  const all = cfg.rooms.filter((r) => hasPano(r) || r.key === state.pano);
-  const i = all.findIndex((r) => r.key === state.pano);
-  const r = all[(i + d + all.length) % all.length];
+  const here = roomByKey(state.pano), all = cfg.rooms.filter((r) => outside(r) === outside(here) && (outside(r) || r.plot === here.plot) && hasPano(r)).sort((a, b) => (a.level < b.level ? -1 : a.level > b.level ? 1 : 0));
+  const r = all[(all.indexOf(here) + d + all.length) % all.length];
   if (r) showPano(r);
 }
 
 // ---------------------------------------------------------------- pointer and keys
-let dragging = null;
-const ray = new THREE.Raycaster();
+const fingers = new Map();
+let apart = 0;
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 canvas.addEventListener('pointerdown', (e) => {
-  dragging = { x: e.clientX, y: e.clientY, moved: 0 };
-  if (state.pano || state.mode === 'interior') canvas.setPointerCapture(e.pointerId);
+  if (!state.pano) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) apart = spread();
+  canvas.setPointerCapture(e.pointerId);
+  $('#panohint').hidden = true;
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
-  dragging.x = e.clientX; dragging.y = e.clientY; dragging.moved += Math.abs(dx) + Math.abs(dy);
-  if (state.pano) {
-    const k = 0.0032 * panoCam.fov / 75;
-    panoLook.yaw += dx * k; panoLook.pitch = Math.max(-1.45, Math.min(1.45, panoLook.pitch + dy * k));
-    invalidate();
-  } else if (state.mode === 'interior') {
-    look.yaw += dx * 0.0042; look.pitch = Math.max(-1.3, Math.min(1.3, look.pitch + dy * 0.0042));
-    applyLook(); invalidate();
-  }
+  const f = fingers.get(e.pointerId);
+  if (!f || !state.pano) return;
+  const dx = e.clientX - f.x, dy = e.clientY - f.y;
+  f.x = e.clientX; f.y = e.clientY;
+  if (fingers.size === 2) { const d = spread(); if (apart > 0 && d > 0) zoomPano(apart / d); apart = d; return; }
+  const k = THREE.MathUtils.degToRad(panoCam.fov) / canvas.clientHeight;      // the picture follows the pointer
+  panoLook.yaw += dx * k; panoLook.pitch = Math.max(-1.45, Math.min(1.45, panoLook.pitch + dy * k));
+  invalidate();
 });
-const endDrag = (e) => {
-  const d = dragging; dragging = null;
-  if (!d || d.moved > 6 || state.pano || state.mode !== 'interior') return;
-  const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = ray.intersectObjects(markers.children)[0];
-  if (hit) go('interior', { room: hit.object.userData.room });
-};
-canvas.addEventListener('pointerup', endDrag);
-canvas.addEventListener('pointercancel', () => { dragging = null; });
-canvas.addEventListener('wheel', (e) => {
-  if (state.pano) { e.preventDefault(); panoCam.fov = Math.max(35, Math.min(95, panoCam.fov + e.deltaY * 0.04)); panoCam.updateProjectionMatrix(); invalidate(); }
-  else if (state.mode === 'interior') { e.preventDefault(); move(e.deltaY < 0 ? 0.35 : -0.35, 0); }
-}, { passive: false });
-// Walking: walls, windows and closed doors stop you; stairs carry you up and down.
-const feel = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), EYE = 1.55;
-function firstHit(from, dir, far) { feel.set(from, dir); feel.near = 0; feel.far = far; return feel.intersectObjects(firm, false)[0]; }
-function blocked(from, dir, step) {
-  for (const drop of [0.1, 0.65]) { const h = firstHit(new THREE.Vector3(from.x, from.y - drop, from.z), dir, step + 0.24); if (h) return h; }
-  return null;
-}
-function walk(dir, step) {
-  const from = camera.position, way = dir.clone();
-  let hit = blocked(from, way, step);
-  if (hit) {                                         // slide along the wall instead of stopping dead
-    const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).setY(0).normalize();
-    way.addScaledVector(n, -way.dot(n)); step *= way.length();
-    if (step < 0.05) return; way.normalize();
-    if (blocked(from, way, step)) return;
-  }
-  const to = from.clone().addScaledVector(way, step), ground = firstHit(new THREE.Vector3(to.x, to.y - 0.7, to.z), DOWN, 1.6);
-  if (!ground) return;                               // nothing underfoot: stay put
-  to.y = ground.point.y + EYE;
-  camera.position.copy(to);
-  const floor = LEVELS.filter((l) => FFL[l] < ground.point.y + 0.6).pop() || 'L0';
-  if (floor !== state.level) {
-    state.level = floor;
-    state.room = roomsFor(state.plot, floor).find((r) => /hall|landing/i.test(r.label)) || null;
-    paint(); address(false); sync();
-  }
-}
-function move(forward, turn) {
-  if (state.mode !== 'interior' || state.pano) return;
-  look.yaw += turn;
-  const dir = new THREE.Vector3(-Math.sin(look.yaw), 0, -Math.cos(look.yaw));
-  for (let left = Math.abs(forward); left > 0.01; left -= 0.2) walk(dir.clone().multiplyScalar(Math.sign(forward)), Math.min(0.2, left));
-  applyLook(); invalidate();
-}
-function key(k) {
-  if (k === 'ArrowUp' || k === 'w') move(0.4, 0);
-  else if (k === 'ArrowDown' || k === 's') move(-0.4, 0);
-  else if (k === 'ArrowLeft' || k === 'a') move(0, 0.2);
-  else if (k === 'ArrowRight' || k === 'd') move(0, -0.2);
-  else return false;
-  return true;
-}
+for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => { fingers.delete(e.pointerId); });
+canvas.addEventListener('wheel', (e) => { if (state.pano) { e.preventDefault(); zoomPano(Math.exp(e.deltaY * 0.0008)); } }, { passive: false });
 addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('select,input,textarea')) return;
-  if (e.key === 'Escape' && state.pano) { closePano(); return; }
+  if (e.key === 'Escape' && state.pano) { leavePano(); return; }
   if (state.pano) {
     if (e.key === 'ArrowLeft') { panoLook.yaw += 0.15; invalidate(); e.preventDefault(); }
     if (e.key === 'ArrowRight') { panoLook.yaw -= 0.15; invalidate(); e.preventDefault(); }
     return;
   }
-  if (state.mode === 'interior' && key(e.key)) e.preventDefault();
 });
-document.querySelectorAll('#pad button').forEach((b) => { b.onclick = () => key(b.dataset.k); });
 
 // ---------------------------------------------------------------- wiring
 OUT.forEach(([id, label]) => { const b = document.createElement('button'); b.textContent = label; b.dataset.v = id; b.onclick = () => go('exterior', { out: id }); $('#out11').append(b); });
@@ -712,12 +633,9 @@ document.querySelectorAll('#floor11 button').forEach((b) => { b.onclick = () => 
 document.querySelectorAll('#walls11 button').forEach((b) => { b.onclick = () => floorOption({ walls: b.dataset.h }); });
 $('#stuff11').onclick = () => floorOption({ stuff: !state.stuff });
 $('#names11').onclick = () => floorOption({ names: !state.names });
-$('#pano11').onclick = () => { if (state.room) openPano(state.room.key); };
-$('#panoclose').onclick = () => closePano();
-$('#panoback').onclick = () => closePano();
+$('#panoclose').onclick = $('#panoback').onclick = leavePano;
 $('#panoprev').onclick = () => stepPano(-1);
 $('#panonext').onclick = () => stepPano(1);
-$('#panolist').onchange = (e) => { const r = roomByKey(e.target.value); if (r) showPano(r); };
 $('#out360').onchange = (e) => { const r = roomByKey(e.target.value); e.target.value = ''; if (r) showPano(r); };
 $('#more10').onclick = () => { const p = $('#morepop'); p.hidden = !p.hidden; $('#more10').setAttribute('aria-expanded', String(!p.hidden)); };
 addEventListener('click', (e) => { if (!e.target.closest('#more10')) $('#morepop').hidden = true; });
@@ -738,16 +656,16 @@ const ready = (async () => {
   if (new URLSearchParams(location.search).get('site') === 'existing') setWhen('existing');
   hash = location.hash.replace(/^#/, '');
   await route(hash, false);
-  if (!TEST) rest = fetchRest();
+  if (!TEST && !state.pano) rest = rest || fetchRest();
   return true;
 })();
 
 // For the site test: single frames on demand, and a look at what is loaded.
 window.v11 = {
-  ready, go, route, openPano, closePano, key,
-  frame() { draw(); return frames; }, look(p, a) { look.yaw = THREE.MathUtils.degToRad(a - 90); camera.position.copy(B(...p)); applyLook(); }, rest: () => (rest = rest || fetchRest()), light: setLight, when: setWhen, floors: floorOption, cam: TESTCAM, renderer, scene,
+  ready, go, route, openPano, closePano, leavePano, face(u) { panoLook.yaw = faceOf(u); },
+  frame() { draw(); return frames; }, rest: () => (rest = rest || fetchRest()), light: setLight, when: setWhen, floors: floorOption, cam: TESTCAM, renderer, scene,
   info() {
-    return { at: [camera.position.x, -camera.position.z, camera.position.y - EYE].map((v) => +v.toFixed(2)), walls: state.walls, stuff: state.stuff, names: names.filter((n) => n.el.style.visibility === 'visible').map((n) => n.el.textContent), caps: caps.group.children.filter((g) => g.visible).map((g) => g.name), when: state.when, light: state.light, existing: !!(existing.group && existing.group.visible), mode: state.mode, plot: state.plot, level: state.level, room: state.room && state.room.key, pano: state.pano,
+    return { fov: panoCam.fov, ways: ways.map((n) => n.el.dataset.to), waysSeen: ways.filter((n) => n.el.style.visibility === 'visible').map((n) => n.el.textContent), walls: state.walls, stuff: state.stuff, names: names.filter((n) => n.el.style.visibility === 'visible').map((n) => n.el.textContent), caps: caps.group.children.filter((g) => g.visible).map((g) => g.name), when: state.when, light: state.light, existing: !!(existing.group && existing.group.visible), mode: state.mode, plot: state.plot, level: state.level, room: state.room && state.room.key, pano: state.pano,
       panoState: $('#pano').dataset.state || 'closed', frames,
       models: [...models].map(([name, r]) => ({ name, status: r.status, visible: !!(r.group && r.group.visible), baked: !!r.entry.baked })),
       triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };

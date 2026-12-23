@@ -52,7 +52,7 @@ export function sunDirection(name) {
 export const sunSettings = (name) => SUN[name];
 
 const base = 'surfaces/';
-export const V = '?v=20261222d';          // change with every release, here, in viewer.js and in model.html, so a browser never mixes old and new files
+export const V = '?v=20261223b';          // change with every release, here, in viewer.js and in model.html, so a browser never mixes old and new files
 const picture = (url, srgb) => new Promise((ok, no) => new THREE.TextureLoader().load(url + V, (t) => {
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; ok(t);
 }, undefined, no));
