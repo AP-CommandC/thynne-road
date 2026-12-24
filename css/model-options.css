@@ -1,0 +1,24 @@
+/* The design options control on the 3D page */
+#bar #options11{flex-shrink:0;margin-left:auto}#bar #options11[aria-pressed=true],#bar #options11[aria-expanded=true]{background:#1f2a30;color:#fff}
+#optionpop{width:340px;padding:16px;font-size:16px;font-weight:400;max-height:calc(100% - var(--barH) - 24px);overflow:auto;box-sizing:border-box}
+#optionpop h2{font:700 20px/1.2 Bitter,Rockwell,Georgia,serif;margin:0}
+#optionpop p{margin:8px 0 12px;font-size:15px;line-height:1.4}#optionpop p:last-child{margin:12px 0 0}
+#optionpop a{color:#1f2a30;text-underline-offset:4px}
+.optionhead{display:flex;align-items:center;justify-content:space-between}#optionpop #optionsclose{min-height:44px;width:44px;padding:0;font-size:24px;margin:-10px -10px -10px 0}
+#optionlist button{width:100%;justify-content:space-between;text-align:left;white-space:normal;min-height:60px;padding:8px 6px;border-top:1px solid #1f2a30;font-weight:700;font-size:16px}
+#optionlist small{display:block;font-weight:400;font-size:14px;color:#46545b}
+#optionlist button:after{content:"";flex-shrink:0;width:42px;height:24px;box-sizing:border-box;border:1px solid #1f2a30;background:linear-gradient(#1f2a30,#1f2a30) 3px 50%/16px 16px no-repeat #fff}
+#optionlist button[aria-checked=true]:after{background:linear-gradient(#fff,#fff) 21px 50%/16px 16px no-repeat #4f5b33;border-color:#4f5b33}
+#optionpop #optionsoff{width:100%;min-height:44px;border:1px solid #1f2a30;font-weight:700;font-size:16px;margin-top:4px}#optionpop #optionsoff:disabled{color:#46545b;border-color:#46545b;cursor:default;background:none}
+#optiontag{position:absolute;right:12px;bottom:14px;margin:0;padding:8px 12px;background:#1f2a30;color:#fff;font-size:15px;max-width:calc(100% - 24px);box-sizing:border-box;pointer-events:none}#optiontag[hidden]{display:none}
+@media(max-width:700px){#bar #options11{margin:0 8px;font-size:14px;padding:0 10px}#optiontag{left:12px;right:12px;bottom:60px;font-size:14px}#optionpop{width:auto;left:10px}}
+/* The swap switch on the second floor */
+#swapbox{position:absolute;right:12px;top:12px;width:330px;box-sizing:border-box;background:#fff;padding:10px 12px 4px;border-top:4px solid #1f2a30}#swapbox[hidden],#swapbox button[hidden]{display:none}
+#swapbox h2{font:700 17px/1.2 Bitter,Rockwell,Georgia,serif;margin:0}#swapbox p{margin:2px 0 6px;font-size:14px;line-height:1.3;color:#46545b}
+#swapbox button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:4px 0;border:0;border-top:1px solid #1f2a30;border-radius:0;background:#fff;color:#1f2a30;font:700 15px/1.2 "Source Sans 3",Calibri,Arial,sans-serif;text-align:left;cursor:pointer}
+#swapbox button:after{content:"";flex-shrink:0;width:42px;height:24px;box-sizing:border-box;border:1px solid #1f2a30;background:linear-gradient(#1f2a30,#1f2a30) 3px 50%/16px 16px no-repeat #fff}
+#swapbox button[aria-checked=true]:after{background:linear-gradient(#fff,#fff) 21px 50%/16px 16px no-repeat #4f5b33;border-color:#4f5b33}
+@media(max-width:700px){#swapbox{left:12px;right:12px;width:auto;padding:8px 12px 0}#pano:not([hidden])~#swapbox{top:68px}#swapbox h2{font-size:16px}#swapbox p{margin-bottom:4px}}
+/* With the extra page in the menu, the page links move into the menu button on narrower screens */
+@media(max-width:900px){#bar .pages{display:none}#bar #more10{display:inline-flex}}
+@media(min-width:701px) and (max-width:900px){#pano:not([hidden])~#swapbox{top:72px}}

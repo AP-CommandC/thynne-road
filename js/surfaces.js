@@ -52,7 +52,7 @@ export function sunDirection(name) {
 export const sunSettings = (name) => SUN[name];
 
 const base = 'surfaces/';
-export const V = '?v=20261223d';          // change with every release, here, in viewer.js and in model.html, so a browser never mixes old and new files
+export const V = '?v=20261224a';          // change with every release, here, in viewer.js and in model.html, so a browser never mixes old and new files
 const picture = (url, srgb) => new Promise((ok, no) => new THREE.TextureLoader().load(url + V, (t) => {
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; ok(t);
 }, undefined, no));
@@ -95,7 +95,7 @@ export async function loadRooms(renderer, kit) {
   jobs.push(picture(base + 'furnishings.webp', true).then((t) => { t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; kit.sheet = t; }));
   jobs.push((async () => {
     const [box, raw] = await Promise.all([fetch('models/rooms_light.json' + V).then((r) => r.json()), unpacked('models/rooms_light.bin')]);
-    const r = kit.room; kit.box = box;
+    const r = kit.room; kit.box = box; kit.raw = raw;
     kit.lit = lightGrid(box, raw); [r.a.value, r.d.value] = kit.lit;
     r.min.value.set(...box.min); r.size.value.set(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]); r.top.value = box.top;
   })());
@@ -115,9 +115,22 @@ function lightGrid(box, raw) {                       // two pictures in depth: h
 // With the furniture switched off the rooms take the light of empty rooms, so no shadows are left on the floor.
 export async function bareRooms(kit, bare) {
   kit.bare = bare;
-  if (bare && !kit.unlit) kit.unlit = unpacked('models/rooms_light_empty.bin').then((raw) => lightGrid(kit.box, raw));
+  if (bare && !kit.unlit) kit.unlit = unpacked('models/rooms_light_empty.bin').then((raw) => { kit.rawBare = raw; return lightGrid(kit.box, raw); });
   const pair = bare ? await kit.unlit : kit.lit;
-  if (kit.bare === bare && pair) [kit.room.a.value, kit.room.d.value] = pair;
+  if (kit.bare !== bare || !pair) return;
+  const key = kit.optionKey || '';
+  if (!key) { [kit.room.a.value, kit.room.d.value] = pair; return; }
+  // Design options change the light of single floors: their slices are laid over the light of the approved design.
+  const ask = key + bare; kit.optionAsk = ask;
+  const file = 'models/opt_light' + (bare ? '_empty' : '') + '.bin', put = kit.optionLight = kit.optionLight || {};
+  put[file] = put[file] || unpacked(file);
+  const extra = await put[file];
+  if (kit.optionAsk !== ask || kit.bare !== bare) return;
+  if (!kit.mixed || kit.mixedKey !== ask) {
+    if (kit.mixed) kit.mixed.forEach((t) => t.dispose());
+    kit.mixed = lightGrid(kit.box, kit.mixLight(bare ? kit.rawBare : kit.raw, extra)); kit.mixedKey = ask;
+  }
+  [kit.room.a.value, kit.room.d.value] = kit.mixed;
 }
 async function unpacked(url) {
   const raw = new Uint8Array(await (await fetch(url + V)).arrayBuffer());
@@ -175,7 +188,32 @@ vec3 sN = dot(sG, sG) < 1e-6 ? sF : normalize(cross(dFdx(vAt), dFdy(vAt))); vec3
 #endif
   sUV /= uSize; }`;
 
-export function makeMaterial(name, kit, inside) {
+// Openings for the design options: a surface that is cut leaves out what lies inside the boxes of its groups while they are on.
+const cutHead = (kit, cuts) => cuts.map((g) => `uniform mat4 uCut_${g}[${kit.cuts[g].m.length}]; uniform float uCutOn_${g};\n`).join('');
+const cutBody = (kit, cuts) => cuts.map((g) => `if (uCutOn_${g} > 0.5) for (int i = 0; i < ${kit.cuts[g].m.length}; i++) { vec3 q = abs((uCut_${g}[i] * vec4(vAt, 1.0)).xyz); if (max(q.x, max(q.y, q.z)) < 1.0) discard; }\n`).join('');
+const cutUniforms = (kit, cuts) => Object.fromEntries(cuts.flatMap((g) => [['uCut_' + g, { value: kit.cuts[g].m }], ['uCutOn_' + g, kit.cuts[g].on]]));
+const START = 'void main() {';
+const shades = new Map();
+export function cutShadow(kit, cuts) {                 // the same openings let the sun through
+  const key = cuts.join();
+  if (!shades.has(key)) {
+    class Shade extends THREE.MeshDepthMaterial {
+      constructor() {
+        super({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+        this.onBeforeCompile = (sh) => {
+          Object.assign(sh.uniforms, cutUniforms(kit, cuts));
+          sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>' + VERT_POS);
+          sh.fragmentShader = 'varying vec3 vAt;\n' + cutHead(kit, cuts) + sh.fragmentShader.replace(START, START + '\n' + cutBody(kit, cuts));
+        };
+        this.customProgramCacheKey = () => 'shade-' + key;
+      }
+    }
+    shades.set(key, new Shade());
+  }
+  return shades.get(key);
+}
+
+export function makeMaterial(name, kit, inside, cuts = []) {
   const k = (inside && LOOK[name.replace(/^M_/, 'R_')]) || LOOK[name] || (inside && LOOK.R_Other) || { c: 0xb9b4a8, r: 0.8 };
   const set = k.s && kit.maps[k.s];
   const m = new THREE.MeshStandardMaterial({ color: k.c === undefined ? 0xffffff : k.c, roughness: set ? kit.info[k.s].rough : k.r || 0.8, metalness: k.m || 0, side: THREE.DoubleSide });
@@ -190,7 +228,8 @@ export function makeMaterial(name, kit, inside) {
   if (k.blade) m.envMapIntensity = 1.1;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uAir: kit.air.tex, uAirMin: kit.air.min, uAirSize: kit.air.size, uRoomA: kit.room.a, uRoomD: kit.room.d, uRoomMin: kit.room.min, uRoomSize: kit.room.size, uRoomTop: kit.room.top, uRoomOn: kit.room.on, uPush: kit.push });
-    let head = FRAG_HEAD;
+    Object.assign(sh.uniforms, cutUniforms(kit, cuts));
+    let head = FRAG_HEAD + cutHead(kit, cuts);
     if (set) {
       sh.uniforms.uCol = { value: set.col }; sh.uniforms.uNor = { value: set.nor || null };
       sh.uniforms.uSize = { value: new THREE.Vector2(...kit.info[k.s].size) }; sh.uniforms.uBump = { value: kit.info[k.s].n };
@@ -239,8 +278,8 @@ export function makeMaterial(name, kit, inside) {
       { float air = openAir(vAt, inverseTransformDirection(normal, viewMatrix));
         reflectedLight.indirectDiffuse *= air * mix(vec3(1.0, 0.96, 0.9), vec3(1.0), air);
         reflectedLight.indirectSpecular *= ${k.glass ? '1.0' : 'mix(air * air, 1.0, 0.12)'}; }`);
-    sh.fragmentShader = f;
+    sh.fragmentShader = f.replace(START, START + '\n' + cutBody(kit, cuts));
   };
-  m.customProgramCacheKey = () => 'v11-' + (inside ? 'in-' : '') + name;
+  m.customProgramCacheKey = () => 'v11-' + (inside ? 'in-' : '') + name + cuts.join('-');
   return m;
 }

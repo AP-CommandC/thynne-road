@@ -1037,5 +1037,161 @@
    "thumb": "views/thumbs/08_kitchen_family_6B.jpg"
   }
  ],
- "films": []
+ "films": [],
+ "optionPanoramas": {
+  "6A_L0_Dining": {
+   "lanterns": {
+    "name": "6A_L0_Dining",
+    "file": "panos/opt_6A_L0_Dining_lanterns.jpg",
+    "small": "panos/opt_6A_L0_Dining_lanterns_2048.jpg",
+    "available": true
+   }
+  },
+  "6A_L0_Familyroom": {
+   "lanterns": {
+    "name": "6A_L0_Familyroom",
+    "file": "panos/opt_6A_L0_Familyroom_lanterns.jpg",
+    "small": "panos/opt_6A_L0_Familyroom_lanterns_2048.jpg",
+    "available": true
+   }
+  },
+  "6A_L0_Kitchen": {
+   "lanterns": {
+    "name": "6A_L0_Kitchen",
+    "file": "panos/opt_6A_L0_Kitchen_lanterns.jpg",
+    "small": "panos/opt_6A_L0_Kitchen_lanterns_2048.jpg",
+    "available": true
+   }
+  },
+  "6A_L2_Bedroom2": {
+   "rooflights+swap6A": {
+    "name": "6A_L2_Bedroom2",
+    "file": "panos/opt_6A_L2_Bedroom2_rooflights_swap6A.jpg",
+    "small": "panos/opt_6A_L2_Bedroom2_rooflights_swap6A_2048.jpg",
+    "available": true
+   },
+   "rooflights": {
+    "name": "6A_L2_Bedroom2",
+    "file": "panos/opt_6A_L2_Bedroom2_rooflights.jpg",
+    "small": "panos/opt_6A_L2_Bedroom2_rooflights_2048.jpg",
+    "available": true
+   },
+   "swap6A": {
+    "name": "6A_L2_Bedroom2",
+    "file": "panos/opt_6A_L2_Bedroom2_swap6A.jpg",
+    "small": "panos/opt_6A_L2_Bedroom2_swap6A_2048.jpg",
+    "available": true
+   }
+  },
+  "6A_L2_Bedroom4": {
+   "rooflights": {
+    "name": "6A_L2_Bedroom4",
+    "file": "panos/opt_6A_L2_Bedroom4_rooflights.jpg",
+    "small": "panos/opt_6A_L2_Bedroom4_rooflights_2048.jpg",
+    "available": true
+   }
+  },
+  "6A_L2_Ensuite": {
+   "rooflights+swap6A": {
+    "name": "6A_L2_Ensuite",
+    "file": "panos/opt_6A_L2_Ensuite_rooflights_swap6A.jpg",
+    "small": "panos/opt_6A_L2_Ensuite_rooflights_swap6A_2048.jpg",
+    "available": true
+   },
+   "swap6A": {
+    "name": "6A_L2_Ensuite",
+    "file": "panos/opt_6A_L2_Ensuite_swap6A.jpg",
+    "small": "panos/opt_6A_L2_Ensuite_swap6A_2048.jpg",
+    "available": true
+   }
+  },
+  "6A_L2_Walkinwardrobe": {
+   "swap6A": {
+    "name": "6A_L2_Walkinwardrobe",
+    "file": "panos/opt_6A_L2_Walkinwardrobe_swap6A.jpg",
+    "small": "panos/opt_6A_L2_Walkinwardrobe_swap6A_2048.jpg",
+    "available": true
+   }
+  },
+  "6B_L0_Dining": {
+   "lanterns": {
+    "name": "6B_L0_Dining",
+    "file": "panos/opt_6B_L0_Dining_lanterns.jpg",
+    "small": "panos/opt_6B_L0_Dining_lanterns_2048.jpg",
+    "available": true
+   }
+  },
+  "6B_L0_Familyroom": {
+   "lanterns": {
+    "name": "6B_L0_Familyroom",
+    "file": "panos/opt_6B_L0_Familyroom_lanterns.jpg",
+    "small": "panos/opt_6B_L0_Familyroom_lanterns_2048.jpg",
+    "available": true
+   }
+  },
+  "6B_L0_Kitchen": {
+   "lanterns": {
+    "name": "6B_L0_Kitchen",
+    "file": "panos/opt_6B_L0_Kitchen_lanterns.jpg",
+    "small": "panos/opt_6B_L0_Kitchen_lanterns_2048.jpg",
+    "available": true
+   }
+  },
+  "6B_L2_Bedroom2": {
+   "rooflights+swap6B": {
+    "name": "6B_L2_Bedroom2",
+    "file": "panos/opt_6B_L2_Bedroom2_rooflights_swap6B.jpg",
+    "small": "panos/opt_6B_L2_Bedroom2_rooflights_swap6B_2048.jpg",
+    "available": true
+   },
+   "rooflights": {
+    "name": "6B_L2_Bedroom2",
+    "file": "panos/opt_6B_L2_Bedroom2_rooflights.jpg",
+    "small": "panos/opt_6B_L2_Bedroom2_rooflights_2048.jpg",
+    "available": true
+   },
+   "swap6B": {
+    "name": "6B_L2_Bedroom2",
+    "file": "panos/opt_6B_L2_Bedroom2_swap6B.jpg",
+    "small": "panos/opt_6B_L2_Bedroom2_swap6B_2048.jpg",
+    "available": true
+   }
+  },
+  "6B_L2_EnsuiteB": {
+   "rooflights": {
+    "name": "6B_L2_EnsuiteB",
+    "file": "panos/opt_6B_L2_EnsuiteB_rooflights.jpg",
+    "small": "panos/opt_6B_L2_EnsuiteB_rooflights_2048.jpg",
+    "available": true
+   },
+   "swap6B": {
+    "name": "6B_L2_EnsuiteB",
+    "file": "panos/opt_6B_L2_EnsuiteB_swap6B.jpg",
+    "small": "panos/opt_6B_L2_EnsuiteB_swap6B_2048.jpg",
+    "available": true
+   }
+  },
+  "6B_L2_Study": {
+   "rooflights": {
+    "name": "6B_L2_Study",
+    "file": "panos/opt_6B_L2_Study_rooflights.jpg",
+    "small": "panos/opt_6B_L2_Study_rooflights_2048.jpg",
+    "available": true
+   }
+  },
+  "6B_L2_Walkinwardrobe": {
+   "rooflights+swap6B": {
+    "name": "6B_L2_Walkinwardrobe",
+    "file": "panos/opt_6B_L2_Walkinwardrobe_rooflights_swap6B.jpg",
+    "small": "panos/opt_6B_L2_Walkinwardrobe_rooflights_swap6B_2048.jpg",
+    "available": true
+   },
+   "swap6B": {
+    "name": "6B_L2_Walkinwardrobe",
+    "file": "panos/opt_6B_L2_Walkinwardrobe_swap6B.jpg",
+    "small": "panos/opt_6B_L2_Walkinwardrobe_swap6B_2048.jpg",
+    "available": true
+   }
+  }
+ }
 }

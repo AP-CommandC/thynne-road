@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { bareRooms, loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js?v=20261223d';
-import { V } from './surfaces.js?v=20261223d';
-import { DOORS } from './rooms.js?v=20261223d';
+import { bareRooms, cutShadow, loadAir, loadRooms, loadSurfaces, makeMaterial, sunDirection, sunSettings } from './surfaces.js?v=20261224a';
+import { V } from './surfaces.js?v=20261224a';
+import { DOORS } from './rooms.js?v=20261224a';
+import * as options from './options.js?v=20261224a';
 
 const $ = (q) => document.querySelector(q);
 const TEST = new URLSearchParams(location.search).has('test');   // tests draw single frames by hand
@@ -88,7 +89,7 @@ function setLight(name) {
 function paintLight() { document.querySelectorAll('#light11 button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.light === state.light))); }
 const world = new THREE.Group();
 scene.add(world);
-const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100), clipStuff = clip.clone();      // where the walls are cut; furniture stands taller than half-height walls
+const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 100), clipStuff = clip.clone(), clipOption = { lanterns: clip.clone(), rooflights: clip.clone() };      // where the walls are cut; furniture stands taller than half-height walls
 
 const orbit = new OrbitControls(camera, canvas);
 orbit.enableDamping = false;
@@ -157,12 +158,14 @@ loader.setMeshoptDecoder(MeshoptDecoder);
 
 // Every part gets its finished surface; copies of trees and tiles are drawn together.
 const finished = new Map(), loose = [];       // loose: furniture, and what hangs on walls and ceilings
-function dress(group, inside) {
+function dress(group, floor, option) {
   group.traverse((o) => {
     if (!o.isMesh) return;
-    const name = o.material.name, home = inside || (o.name || o.parent.name || '').startsWith('home'), part = inside ? (/^(furn|decor)\|/.exec(o.name) || /^(furn|decor)\|/.exec(o.parent.name || '') || [])[1] : '', key = (inside ? 'in ' : home ? 'home ' : '') + (part || '') + name;
-    if (!finished.has(key)) { const m = makeMaterial(name, kit, inside); if (home) { m.clippingPlanes = [part ? clipStuff : clip]; m.clipShadows = true; } finished.set(key, m); }
+    const called = o.name || o.parent.name || '', inside = floor || (option && /^in\|/.test(called));
+    const name = o.material.name, home = inside || (o.name || o.parent.name || '').startsWith('home'), part = inside ? (/^(furn|decor)\|/.exec(o.name) || /^(furn|decor)\|/.exec(o.parent.name || '') || [])[1] : '', key = (inside ? 'in ' : home ? 'home ' : '') + (part || '') + name + (option ? ' ' + option : ''), cuts = option ? [] : options.cutsFor(name, home, part);
+    if (!finished.has(key)) { const m = makeMaterial(name, kit, inside, cuts); if (home) { m.clippingPlanes = [part ? clipStuff : option && !inside && options.AIRBORNE[option].includes(name) ? clipOption[option] : clip]; m.clipShadows = true; } finished.set(key, m); }
     o.material = finished.get(key);
+    if (cuts.length) o.customDepthMaterial = cutShadow(kit, cuts);
     if (part) loose.push([o, part]);
     const clear = o.material.transparent;
     o.castShadow = !clear && !o.material.isMeshBasicMaterial; o.receiveShadow = !clear;
@@ -203,9 +206,12 @@ let roomKit = null;
 const roomsReady = () => (roomKit = roomKit || kitReady.then((k) => loadRooms(renderer, k)));
 let modelPart = 0, pictures = 0;
 function progress(part) { if (part !== undefined) modelPart = part; if (veil.className || state.mode === 'interior') return; veilText.textContent = 'Loading the model: ' + Math.min(99, Math.round(60 * modelPart + 40 * Math.min(1, pictures / 38))) + '%'; }
-const kitReady = loadSurfaces(renderer, () => { pictures++; progress(); });
+const kitReady = Promise.all([loadSurfaces(renderer, () => { pictures++; progress(); }), options.loadCuts(THREE)]).then(([k, cuts]) => {
+  k.cuts = cuts; k.mixLight = (raw, extra) => options.mixLight(k.box, raw, extra);
+  return k;
+});
 const firstLoadName = () => (cfg.models.find((m) => m.first_load) || cfg.models[0] || {}).name;
-const levelModel = (plot, level) => cfg.models.find((m) => m.plot === plot && m.level === level);
+const levelModel = (plot, level) => (level === 'L2' && options.swapped(plot) ? models.get(options.FLOORS[plot]).entry : cfg.models.find((m) => m.plot === plot && m.level === level));
 
 // Show the right models for the current view, fetching a floor the first time it is opened.
 async function sync() {
@@ -223,7 +229,7 @@ async function sync() {
   if (models.get(first) && models.get(first).status !== 'ready') { veil.hidden = false; veil.className = ''; progress(); }
   const waiting = [...want].filter((n) => models.get(n) && models.get(n).status !== 'ready' && models.get(n).status !== 'error');
   if (waiting.length && models.get(first) && models.get(first).status === 'ready') note('Loading ' + 'the floor');
-  await Promise.all([...want].map(loadModel));
+  await Promise.all([...want].map(loadModel).concat(Object.keys(options.PARTS).filter((k) => options.on[k]).map(loadPart)));
   if (token !== sync.token) return;
   showLoaded();
   const failed = [...want].filter((n) => models.get(n) && models.get(n).status === 'error');
@@ -243,13 +249,15 @@ function showLoaded() {
   const first = firstLoadName();
   for (const [name, rec] of models) {
     if (!rec.group) continue;
-    rec.group.visible = name === first || !today;
+    rec.group.visible = name === first || (!today && !(rec.entry.level === 'L2' && levelModel(rec.entry.plot, 'L2').name !== name));
     if (name === first) for (const part of rec.group.children) if (/^(home|new)/.test(part.name)) part.visible = !today;
   }
+  for (const k of Object.keys(options.PARTS)) if (parts[k] && parts[k].group) parts[k].group.visible = options.on[k] && !today;
+  if (kit) { options.setCuts(kit.cuts); kit.optionKey = options.lightKey(); }
   if (existing.group) existing.group.visible = !!today;
   const cut = state.mode === 'floors' && state.flevel !== 'whole';
   for (const [o, part] of loose) o.visible = state.mode === 'exterior' || (state.stuff && !(cut && part === 'decor' && state.walls === 'half'));
-  showCaps(cut ? state.flevel + '_' + state.walls : '');
+  showCaps(cut ? state.flevel + '_' + state.walls + (state.flevel === 'L2' ? ['6A', '6B'].filter(options.swapped).map((p) => '_' + p).join('') : '') : '');
   buildNames(cut && state.names);
   if (roomKit) roomKit.then(() => bareRooms(kit, state.mode === 'floors' && !state.stuff)).then(invalidate);
   if (kit) kit.air.tex.value = today ? existing.air : kit.approvedAir;
@@ -270,6 +278,87 @@ async function setWhen(when) {
   showLoaded();
 }
 
+// ---------------------------------------------------------------- design options
+const parts = {};                     // the lanterns and the rooflights, once fetched
+function loadPart(k) {
+  const rec = parts[k] = parts[k] || { group: null, promise: null };
+  rec.promise = rec.promise || Promise.all([kitReady, loader.loadAsync(options.PARTS[k] + V)]).then(async ([, gltf]) => {
+    await roomsReady(); dress(gltf.scene, false, k); rec.group = gltf.scene; rec.group.visible = false; world.add(rec.group);
+  }).catch(() => { rec.promise = null; options.on[k] = false; paintOptions(); note('This option could not be loaded'); });
+  return rec.promise;
+}
+async function setOption(k, value, show = true) {
+  const moves = /^swap/.test(k) && options.on[k] !== value;
+  options.on[k] = value; paintOptions(); optionAddress();
+  namesBox.dataset.key = ''; $('#rooms11').dataset.key = '';
+  if (value && state.when === 'existing') { state.when = 'approved'; }
+  if (state.pano) {                                    // stay in the room, facing the same way
+    const key = state.pano, room = roomByKey(key);
+    if (!room) return go('interior', { room: roomByKey('6A_L2_Bedroom2') });
+    if (state.room) state.room = room;
+    const again = !(moves && options.moved(key, k)), { yaw, pitch } = panoLook;
+    await openPano(key, false, again ? yaw : undefined);
+    if (again && state.pano === key) { panoLook.pitch = pitch; invalidate(); }
+    if (value && !moves && options.changes(key, k) && state.pano === key) await lookUp(k, room);
+    return;      // the en suite and the wardrobe are somewhere else now
+  }
+  const view = options.LIST.find((o) => o[0] === k)[3];
+  if (value && show) return go(view[0], view[1]);
+  paint(); return sync();
+}
+// Turn to the nearest lantern or rooflight that has just been switched on, so that the change is in view.
+async function lookUp(k, room) {
+  const { cuts } = await kitReady, [x, y, z] = room.position, to = new THREE.Vector3();
+  let best = null;
+  for (const m of cuts[k === 'lanterns' ? 'lantern' : 'roof'].m) {
+    to.set(0, 0, 0).applyMatrix4(m.clone().invert());
+    const dx = to.x - x, dy = -to.z - y, d = Math.hypot(dx, dy);
+    if (!best || d < best.d) best = { d, face: 0.5 + Math.atan2(dx, dy) / (2 * Math.PI), pitch: Math.atan2(to.y - z, d) };
+  }
+  if (!best) return;
+  panoLook.yaw = faceOf(best.face); panoLook.pitch = Math.max(0, Math.min(0.5, best.pitch)); invalidate();
+}
+async function approvedOnly() {
+  const lost = state.pano && !cfg.rooms.some((r) => r.key === state.pano);
+  for (const [k] of options.LIST) options.on[k] = false;
+  if (lost) return setOption('swap6A', false);
+  return setOption('lanterns', false);
+}
+function optionAddress() {
+  if (TEST) return;
+  const q = new URLSearchParams(location.search), v = options.LIST.filter(([k]) => options.on[k]).map(([k]) => k).join('.');
+  if (v) q.set('options', v); else q.delete('options');
+  const t = q.toString();
+  try { history.replaceState(null, '', location.pathname + (t ? '?' + t : '') + location.hash); } catch (e) { /* file: pages */ }
+}
+function paintOptions() {
+  document.querySelectorAll('#optionlist button').forEach((b) => b.setAttribute('aria-checked', String(options.on[b.dataset.o])));
+  const n = options.LIST.filter(([k]) => options.on[k]);
+  $('#options11').setAttribute('aria-pressed', String(!!n.length));
+  $('#optionsoff').disabled = !n.length;
+  paintTag();
+}
+// The switches stand on the screen itself wherever the thing they change can be seen.
+function optionsHere() {
+  if (state.pano) return options.LIST.map(([k]) => k).filter((k) => options.changes(state.pano, k));
+  if (state.mode === 'floors') return options.onFloor(state.flevel, state.fplot);
+  return state.mode === 'exterior' && state.when !== 'existing' && ['aerial', 'rear', 'gardens'].includes(state.out) ? options.onFloor('whole') : [];
+}
+function paintSwitches() {
+  const shown = optionsHere();
+  $('#swapbox').hidden = !shown.length;
+  $('#swapbox h2').textContent = 'Design Amendment Option' + (shown.length > 1 ? 's' : '');
+  document.querySelectorAll('#swapbox button').forEach((b) => { b.hidden = !shown.includes(b.dataset.o); b.setAttribute('aria-checked', String(options.on[b.dataset.o])); });
+  $('#optiontag').hidden = !options.LIST.some(([k]) => options.on[k] && !shown.includes(k)) || shown.some((k) => options.on[k]);      // a switch that is on carries the notice
+}
+function paintTag() {
+  paintSwitches();
+  if (!options.any()) return;
+  const wants = state.pano ? options.pictureFor(state.pano) : '', plain = state.pano && (!wants || !optionPicture(state.pano));
+  $('#optiontag').textContent = !plain ? 'Design option, not part of the planning permission' : wants ? 'This room is shown as approved: its design option picture is to follow' : 'This room is as approved: no design option changes it';
+}
+const optionPicture = (key) => { const v = options.pictureFor(key); return v ? ((cfg.optionPanoramas || {})[key] || {})[v] : null; };
+
 // Once the first view is up, fetch the rooms quietly so they are there behind the glass and open at once.
 async function fetchRest() {
   if (navigator.connection && navigator.connection.saveData) return;
@@ -278,7 +367,8 @@ async function fetchRest() {
 }
 
 // ---------------------------------------------------------------- rooms and markers
-const roomsFor = (plot, level) => cfg.rooms.filter((r) => r.plot === plot && (level === undefined || r.level === level));
+const roomList = () => options.rooms(cfg.rooms);
+const roomsFor = (plot, level) => roomList().filter((r) => r.plot === plot && (level === undefined || r.level === level));
 const outside = (r) => r.plot === 'SITE';
 function showPano(room, push = true) {
   if (!outside(room)) return go('interior', { room }, push);
@@ -286,24 +376,26 @@ function showPano(room, push = true) {
   return openPano(room.key, push);
 }
 const hasPano = (room) => { const p = room && panoEntry(room.key); return !!(p && p.available); };
-const roomByKey = (key) => cfg.rooms.find((r) => r.key === key);
+const roomByKey = (key) => roomList().find((r) => r.key === key);
 // ---------------------------------------------------------------- Floors: solid wall tops, and room names to click
 const caps = { group: new THREE.Group(), data: null };
 scene.add(caps.group);
 async function showCaps(key) {
   caps.want = key;
   if (key && !caps.data) caps.data = fetch('models/caps.json' + V).then((r) => r.json());
-  const data = key && await caps.data;
+  const swap = /_6[AB]/.test(key);
+  if (swap && !caps.swap) caps.swap = fetch('models/caps_swap.json' + V).then((r) => r.json());
+  const data = key && await caps.data, other = swap && await caps.swap, floor = key.split('_').slice(0, 2).join('_');
   if (caps.want !== key) return;
   if (key && !caps.group.children.some((g) => g.name === key)) {
     const ink = caps.ink = caps.ink || new THREE.MeshStandardMaterial({ color: 0x6d736c, roughness: 0.95, metalness: 0, envMapIntensity: 0.6 }), g = new THREE.Group();
     g.name = key;
     for (const part of ['shell', '6A', '6B']) {
-      const { v, t } = data[key][part], n = v.length / 2, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
+      const { v, t } = (key.includes('_' + part) ? other : data)[floor][part], n = v.length / 2, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
       for (let i = 0; i < n; i++) { pos[i * 3] = v[i * 2] / 1000; pos[i * 3 + 2] = -v[i * 2 + 1] / 1000; nor[i * 3 + 1] = 1; }
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(t);
       const m = new THREE.Mesh(geo, ink);
-      m.position.y = data[key].z + 0.003; m.receiveShadow = true; m.castShadow = true;
+      m.position.y = data[floor].z + 0.003; m.receiveShadow = true; m.castShadow = true;
       g.add(m);
     }
     ink.side = THREE.DoubleSide;
@@ -315,7 +407,7 @@ async function showCaps(key) {
 const namesBox = $('#names'), SMALL = { '6A_L0': [['Store', -7.34, 14.38], ['WC', -4.36, 15.68]], '6B_L0': [['Pantry', 2, 17.27], ['WC', -1.96, 16.62]], '6B_L1': [['Store', 1.75, 17.29]], '6A_L2': [['Walk-in wardrobe', -7.1, 18.1]] };
 let names = [];
 function buildNames(on) {
-  const key = on ? state.flevel + state.fplot : '';
+  const key = on ? state.flevel + state.fplot + options.lightKey() : '';
   namesBox.hidden = !on;
   if (namesBox.dataset.key === key) return;
   namesBox.dataset.key = key; names = [];
@@ -326,12 +418,13 @@ function buildNames(on) {
       b.onclick = () => go('interior', { room: r });
       names.push({ el: b, at: B(r.position[0], r.position[1], FFL[state.flevel] + 0.9), big: 1 });
     }
-    for (const [label, x, y] of SMALL[p + '_' + state.flevel] || []) {
+    for (const [label, x, y] of (state.flevel === 'L2' && options.swapped(p) ? [] : SMALL[p + '_' + state.flevel]) || []) {
       const b = document.createElement('span');
       b.textContent = label;
       names.push({ el: b, at: B(x, y, FFL[state.flevel] + 0.9), big: 0 });
     }
   }
+  if (state.flevel === 'L2') { const first = (n) => /^(En suite|Walk-in)/.test(n.el.textContent) ? 0 : 1; names.sort((p, q) => first(p) - first(q)); }      // where names would overlap, the rooms that can swap keep theirs
   namesBox.replaceChildren(...names.map((n) => n.el));
   for (const n of names) { n.w = n.el.offsetWidth; n.h = n.el.offsetHeight; }
 }
@@ -366,7 +459,7 @@ function setOrbit(pos, target, fov = 45, back = 1.7) {
 // ---------------------------------------------------------------- the menu
 function press(sel, test) { document.querySelectorAll(sel).forEach((b) => b.setAttribute('aria-pressed', String(!!test(b)))); }
 function paint() {
-  bar.dataset.mode = state.mode;
+  bar.dataset.mode = state.mode; if (!state.pano) paintTag();
   document.querySelectorAll('#bar .modes button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.m === state.mode)));
   press('#out11 button', (b) => b.dataset.v === state.out);
   press('#when11 button', (b) => b.dataset.w === state.when);
@@ -408,6 +501,7 @@ function address(push) {
 function cutWalls() {
   const whole = state.mode !== 'floors' || state.flevel === 'whole';
   clip.constant = whole ? 100 : FFL[state.flevel] + (state.walls === 'half' ? 1.2 : 2.3);
+  for (const [k, level] of [['lanterns', 'L0'], ['rooflights', 'L2']]) clipOption[k].constant = state.flevel === level ? 100 : clip.constant;      // seen in place above the open floor below them
   clipStuff.constant = whole ? 100 : FFL[state.flevel] + 2.62;      // clear of the tops of wardrobes, below the next floor
 }
 function floorOption(change) { Object.assign(state, change); cutWalls(); paint(); showLoaded(); }
@@ -416,7 +510,7 @@ function floorOption(change) { Object.assign(state, change); cutWalls(); paint()
 function go(mode, change = {}, push = true) {
   if (state.pano && mode !== 'interior') closePano(false);
   state.mode = mode;
-  clip.constant = clipStuff.constant = 100;
+  clip.constant = clipStuff.constant = clipOption.lanterns.constant = clipOption.rooflights.constant = 100;
   if (mode === 'exterior') {
     if (change.out) state.out = change.out;
     const v = OUT.find((o) => o[0] === state.out) || OUT[0];
@@ -469,7 +563,7 @@ function route(h, push = false) {
 
 // ---------------------------------------------------------------- panoramas
 const panoLoader = new THREE.TextureLoader();
-const panoEntry = (key) => cfg.panoramas.find((p) => p.name === key);
+const panoEntry = (key) => optionPicture(key) || cfg.panoramas.find((p) => p.name === key && !(options.swapped(key.slice(0, 2)) && /_L2_(Ensuite|EnsuiteB|Walkinwardrobe)$/.test(key)));
 function fillPanoList() {
   const out = roomsFor('SITE').filter(hasPano), box = $('#out360');
   box.replaceChildren(new Option('360° views outside', ''), ...out.map((r) => new Option(r.label, r.key)));
@@ -481,7 +575,7 @@ let ways = [];
 const across = (room, to) => { const a = room.position, b = to.position; return 0.5 + Math.atan2(b[0] - a[0], b[1] - a[1]) / (2 * Math.PI); };
 const faceOf = (u) => Math.PI / 2 - (u - 0.5) * 2 * Math.PI;      // a place across the picture, as the way the camera faces
 function buildWays(room) {
-  ways = ((DOORS[room.key] || {}).ways || []).map(([key, u, stair]) => ({ to: roomByKey(key), u, stair })).filter((x) => hasPano(x.to)).map(({ to, u, stair }) => {
+  ways = (options.doors(DOORS, room.key).ways || []).map(([key, u, stair]) => ({ to: roomByKey(key), u, stair })).filter((x) => hasPano(x.to)).map(({ to, u, stair }) => {
     const b = document.createElement('button'), face = faceOf(u === 'to' ? across(room, to) : u);
     b.textContent = outside(to) ? (/garden/i.test(to.label) ? 'Garden' : 'Street') : stair ? (stair === 'up' ? '\u2191 ' : '\u2193 ') + LEVEL_WORD[to.level] : outside(room) ? 'Inside ' + to.plot : to.label;
     b.setAttribute('aria-label', 'Go to ' + (outside(to) ? to.label : to.plot + ' ' + to.label + ', ' + LEVEL_WORD[to.level].toLowerCase()));
@@ -544,7 +638,7 @@ function openPano(key, push = true, face) {
   const long = (t) => { const e = document.createElement('span'); e.textContent = t; return e; };      // left out on a phone
   $('#panotitle').replaceChildren(outside(room) ? long('Outside · ') : room.plot + ' · ', outside(room) ? '' : long(LEVEL_WORD[room.level] + ' · '), room.label);
   for (const id of ['#panoclose', '#panoback']) $(id).replaceChildren(long('Back to the '), outside(room) ? 'model' : 'floors');
-  paint();
+  paint(); paintTag();
   address(push);
   const p = panoEntry(key);
   if (!p || !p.available) { showWaiting(room); return Promise.resolve(); }
@@ -562,7 +656,7 @@ function openPano(key, push = true, face) {
       if (panoMat.map) panoMat.map.dispose();
       panoMat.map = tex;
       panoMat.needsUpdate = true;
-      panoLook.yaw = face === undefined ? faceOf((DOORS[key] || {}).first ?? 0.5) : face; panoLook.pitch = -0.06; zoom.by = 1; fitPano();
+      panoLook.yaw = face === undefined ? faceOf(options.doors(DOORS, key).first ?? 0.5) : face; panoLook.pitch = -0.06; zoom.by = 1; fitPano();
       $('#pano').dataset.state = 'shown'; clearNote();
       buildWays(room); fetchNextDoor(); began();
       invalidate();
@@ -585,8 +679,8 @@ function leavePano() {
   go('floors', { flevel: state.level, fplot: state.fplot === 'both' || state.fplot === state.plot ? state.fplot : 'both' });
 }
 function stepPano(d) {
-  const here = roomByKey(state.pano), all = cfg.rooms.filter((r) => outside(r) === outside(here) && (outside(r) || r.plot === here.plot) && hasPano(r)).sort((a, b) => (a.level < b.level ? -1 : a.level > b.level ? 1 : 0));
-  const r = all[(all.indexOf(here) + d + all.length) % all.length];
+  const here = roomByKey(state.pano), all = roomList().filter((r) => outside(r) === outside(here) && (outside(r) || r.plot === here.plot) && hasPano(r)).sort((a, b) => (a.level < b.level ? -1 : a.level > b.level ? 1 : 0));
+  const r = all[(all.findIndex((q) => q.key === here.key) + d + all.length) % all.length];
   if (r) showPano(r);
 }
 
@@ -615,6 +709,7 @@ for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (
 canvas.addEventListener('wheel', (e) => { if (state.pano) { e.preventDefault(); zoomPano(Math.exp(e.deltaY * 0.0008)); } }, { passive: false });
 addEventListener('keydown', (e) => {
   if (e.target.closest && e.target.closest('select,input,textarea')) return;
+  if (e.key === 'Escape' && !$('#optionpop').hidden) { $('#optionsclose').onclick(); return; }
   if (e.key === 'Escape' && state.pano) { leavePano(); return; }
   if (state.pano) {
     if (e.key === 'ArrowLeft') { panoLook.yaw += 0.15; invalidate(); e.preventDefault(); }
@@ -641,6 +736,20 @@ $('#more10').onclick = () => { const p = $('#morepop'); p.hidden = !p.hidden; $(
 addEventListener('click', (e) => { if (!e.target.closest('#more10')) $('#morepop').hidden = true; });
 addEventListener('hashchange', () => { const h = location.hash.replace(/^#/, ''); if (h !== hash) { hash = h; route(h); } });
 
+options.LIST.forEach(([k, label, text]) => {
+  const b = document.createElement('button'), t = document.createElement('span'), s = document.createElement('small');
+  t.textContent = label; s.textContent = text; t.append(s); b.append(t); b.dataset.o = k; b.setAttribute('role', 'switch');
+  b.onclick = () => setOption(k, !options.on[k]); $('#optionlist').append(b);
+});
+for (const [k, label] of Object.entries(options.SHORT)) {
+  const b = document.createElement('button');
+  b.textContent = label; b.dataset.o = k; b.setAttribute('role', 'switch');
+  b.onclick = () => setOption(k, !options.on[k], false); $('#swapbox').append(b);
+}
+const optionPanel = (open) => { $('#optionpop').hidden = !open; $('#options11').setAttribute('aria-expanded', String(open)); };
+$('#options11').onclick = () => optionPanel($('#optionpop').hidden);
+$('#optionsclose').onclick = () => { optionPanel(false); $('#options11').focus(); };
+$('#optionsoff').onclick = approvedOnly;
 document.querySelectorAll('#when11 button').forEach((b) => { b.onclick = () => setWhen(b.dataset.w); });
 document.querySelectorAll('#light11 button').forEach((b) => { b.onclick = () => setLight(b.dataset.light); });
 setLight('morning');
@@ -652,6 +761,9 @@ const ready = (async () => {
   } catch (e) { /* no config yet: the page still opens */ }
   cfg.models = cfg.models || []; cfg.rooms = (cfg.rooms || []).filter((r) => r.plot && r.level); cfg.panoramas = cfg.panoramas || [];
   for (const m of cfg.models) models.set(m.name, { entry: Object.assign({ baked: !!cfg.baked && m.baked !== false }, m), status: 'idle', group: null, promise: null });
+  for (const [p, name] of Object.entries(options.FLOORS)) models.set(name, { entry: { name, file: 'models/' + name + '.glb', plot: p, level: 'L2', baked: false }, status: 'idle', group: null, promise: null });
+  for (const k of (new URLSearchParams(location.search).get('options') || '').split('.')) if (k in options.on) options.on[k] = true;
+  paintOptions();
   fillPanoList();
   if (new URLSearchParams(location.search).get('site') === 'existing') setWhen('existing');
   hash = location.hash.replace(/^#/, '');
@@ -663,9 +775,9 @@ const ready = (async () => {
 // For the site test: single frames on demand, and a look at what is loaded.
 window.v11 = {
   ready, go, route, openPano, closePano, leavePano, face(u) { panoLook.yaw = faceOf(u); },
-  frame() { draw(); return frames; }, rest: () => (rest = rest || fetchRest()), light: setLight, when: setWhen, floors: floorOption, cam: TESTCAM, renderer, scene,
+  frame() { draw(); return frames; }, rest: () => (rest = rest || fetchRest()), light: setLight, when: setWhen, option: setOption, approved: approvedOnly, floors: floorOption, cam: TESTCAM, renderer, scene,
   info() {
-    return { fov: panoCam.fov, ways: ways.map((n) => n.el.dataset.to), waysSeen: ways.filter((n) => n.el.style.visibility === 'visible').map((n) => n.el.textContent), walls: state.walls, stuff: state.stuff, names: names.filter((n) => n.el.style.visibility === 'visible').map((n) => n.el.textContent), caps: caps.group.children.filter((g) => g.visible).map((g) => g.name), when: state.when, light: state.light, existing: !!(existing.group && existing.group.visible), mode: state.mode, plot: state.plot, level: state.level, room: state.room && state.room.key, pano: state.pano,
+    return { fov: panoCam.fov, ways: ways.map((n) => n.el.dataset.to), waysSeen: ways.filter((n) => n.el.style.visibility === 'visible').map((n) => n.el.textContent), options: { ...options.on }, swapbox: $('#swapbox').hidden ? null : [...document.querySelectorAll('#swapbox button')].filter((b) => !b.hidden).map((b) => b.textContent + ' ' + b.getAttribute('aria-checked')), tag: $('#optiontag').hidden ? '' : $('#optiontag').textContent, walls: state.walls, stuff: state.stuff, names: names.filter((n) => n.el.style.visibility === 'visible').map((n) => n.el.textContent), caps: caps.group.children.filter((g) => g.visible).map((g) => g.name), when: state.when, light: state.light, existing: !!(existing.group && existing.group.visible), mode: state.mode, plot: state.plot, level: state.level, room: state.room && state.room.key, pano: state.pano,
       panoState: $('#pano').dataset.state || 'closed', frames,
       models: [...models].map(([name, r]) => ({ name, status: r.status, visible: !!(r.group && r.group.visible), baked: !!r.entry.baked })),
       triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
